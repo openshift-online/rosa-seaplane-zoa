@@ -10,20 +10,23 @@ import (
 )
 
 type mockClient struct {
-	dispatchFn         func(ctx context.Context, action string, req *client.DispatchRequest) (*client.DispatchResponse, error)
-	getExecutionFn     func(ctx context.Context, id string, include string) (*client.Execution, error)
-	listExecutionsFn   func(ctx context.Context, query url.Values) (*client.ExecutionList, error)
-	getActionFn        func(ctx context.Context, name string) (*client.Action, error)
-	listActionsFn      func(ctx context.Context) (*client.ActionList, error)
-	listAuditFn        func(ctx context.Context, query url.Values) (*client.AuditList, error)
-	serverVersionFn    func(ctx context.Context) (*client.ServerVersionInfo, error)
-	rawGetFn           func(ctx context.Context, path string) (*http.Response, error)
-	listTargetsFn      func(ctx context.Context) (*client.TargetList, error)
-	listTargetsByDepFn func(ctx context.Context, deployment string) (*client.TargetList, error)
-	sessionStartFn     func(ctx context.Context, req *client.SessionStartRequest) (*client.SessionStartResponse, error)
-	sessionStopFn      func(ctx context.Context, sessionID string) error
-	sessionJoinFn      func(ctx context.Context, sessionID string) (*client.SessionJoinResponse, error)
-	listSessionsFn     func(ctx context.Context, query url.Values) (*client.SessionList, error)
+	dispatchFn             func(ctx context.Context, action string, req *client.DispatchRequest) (*client.DispatchResponse, error)
+	getExecutionFn         func(ctx context.Context, id string, include string) (*client.Execution, error)
+	listExecutionsFn       func(ctx context.Context, query url.Values) (*client.ExecutionList, error)
+	getActionFn            func(ctx context.Context, name string) (*client.Action, error)
+	listActionsFn          func(ctx context.Context) (*client.ActionList, error)
+	listAuditFn            func(ctx context.Context, query url.Values) (*client.AuditList, error)
+	serverVersionFn        func(ctx context.Context) (*client.ServerVersionInfo, error)
+	rawGetFn               func(ctx context.Context, path string) (*http.Response, error)
+	listTargetsFn          func(ctx context.Context) (*client.TargetList, error)
+	listTargetsByDepFn     func(ctx context.Context, deployment string) (*client.TargetList, error)
+	sessionStartFn         func(ctx context.Context, req *client.SessionStartRequest) (*client.SessionStartResponse, error)
+	sessionStopFn          func(ctx context.Context, sessionID string) error
+	sessionJoinFn          func(ctx context.Context, sessionID string) (*client.SessionJoinResponse, error)
+	listSessionsFn         func(ctx context.Context, query url.Values) (*client.SessionList, error)
+	createBreakglassFn     func(ctx context.Context, scope, reason string) (*client.BreakglassRequest, error)
+	listBreakglassFn       func(ctx context.Context, params *client.BreakglassListParams) (*client.BreakglassRequestList, error)
+	getBreakglassProfileFn func(ctx context.Context, name string) (*client.ProfileMetadata, error)
 }
 
 func (m *mockClient) Dispatch(ctx context.Context, action string, req *client.DispatchRequest) (*client.DispatchResponse, error) {
@@ -54,7 +57,7 @@ func (m *mockClient) GetAction(ctx context.Context, name string) (*client.Action
 	return nil, fmt.Errorf("GetAction not mocked")
 }
 
-func (m *mockClient) ListActions(ctx context.Context) (*client.ActionList, error) {
+func (m *mockClient) ListActions(ctx context.Context, _ url.Values) (*client.ActionList, error) {
 	if m.listActionsFn != nil {
 		return m.listActionsFn(ctx)
 	}
@@ -126,6 +129,47 @@ func (m *mockClient) ListSessions(ctx context.Context, query url.Values) (*clien
 		return m.listSessionsFn(ctx, query)
 	}
 	return nil, fmt.Errorf("ListSessions not mocked")
+}
+
+func (m *mockClient) ListBreakglassProfiles(context.Context, url.Values) (*client.BreakglassProfileList, error) {
+	return nil, fmt.Errorf("ListBreakglassProfiles not mocked")
+}
+
+func (m *mockClient) GetBreakglassProfile(ctx context.Context, name string) (*client.ProfileMetadata, error) {
+	if m.getBreakglassProfileFn != nil {
+		return m.getBreakglassProfileFn(ctx, name)
+	}
+	return nil, fmt.Errorf("GetBreakglassProfile not mocked")
+}
+
+func (m *mockClient) CreateBreakglassRequest(ctx context.Context, scope, reason string) (*client.BreakglassRequest, error) {
+	if m.createBreakglassFn != nil {
+		return m.createBreakglassFn(ctx, scope, reason)
+	}
+	return nil, fmt.Errorf("CreateBreakglassRequest not mocked")
+}
+
+func (m *mockClient) GetBreakglassRequest(context.Context, string) (*client.BreakglassRequest, error) {
+	return nil, fmt.Errorf("GetBreakglassRequest not mocked")
+}
+
+func (m *mockClient) ListBreakglassRequests(ctx context.Context, params *client.BreakglassListParams) (*client.BreakglassRequestList, error) {
+	if m.listBreakglassFn != nil {
+		return m.listBreakglassFn(ctx, params)
+	}
+	return nil, fmt.Errorf("ListBreakglassRequests not mocked")
+}
+
+func (m *mockClient) ActivateBreakglass(context.Context, string) (*client.BreakglassActivateResponse, error) {
+	return nil, fmt.Errorf("ActivateBreakglass not mocked")
+}
+
+func (m *mockClient) Approve(context.Context, string, string) error {
+	return fmt.Errorf("Approve not mocked")
+}
+
+func (m *mockClient) Reject(context.Context, string, string) error {
+	return fmt.Errorf("Reject not mocked")
 }
 
 func newMockGlobalOpts(mock *mockClient) *GlobalOptions {

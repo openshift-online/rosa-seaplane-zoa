@@ -33,10 +33,10 @@ func newRunsCommand(global *GlobalOptions) *cobra.Command {
 		Use:   "runs [flags]",
 		Short: "List recent executions",
 		Example: `  # List recent executions on a specific cluster
-  zoa runs -t eph-bc5fee45-mc01
+  zoa runs -t mc01
 
   # Filter by cluster and time window
-  zoa runs -t eph-bc5fee45-mc01 --since 1h
+  zoa runs -t mc01 --since 1h
 
   # Show only failed runs in the last 24 hours
   zoa runs --status failed --since 24h
@@ -74,7 +74,7 @@ func newRunsCommand(global *GlobalOptions) *cobra.Command {
 	cmd.Flags().StringVar(&opts.status, "status", "", "Filter by status")
 	cmd.Flags().StringVar(&opts.action, "action", "", "Filter by action name")
 	cmd.Flags().StringVar(&opts.operator, "operator", "", "Filter by operator")
-	cmd.Flags().StringVar(&opts.scope, "scope", "", "Filter by scope (kube-api|aws-api)")
+	cmd.Flags().StringVar(&opts.scope, "scope", "", "Filter by credential scope (kube|aws)")
 	cmd.Flags().StringVar(&opts.actionType, "type", "", "Filter by type (read|write)")
 	cmd.Flags().StringVar(&opts.executionMode, "execution-mode", "", "Filter by execution class (sync|async)")
 	cmd.Flags().BoolVar(&opts.dryRun, "dry-run", false, "Show only dry-run executions")
