@@ -113,7 +113,7 @@ func init() {
 	actions.Register(&testAction{
 		meta: actions.ActionMetadata{
 			Name:           "test-read",
-			Scope:          "kube-api",
+			Scope:          "kube",
 			Type:           "read",
 			ExecutionMode:  "sync",
 			TimeoutSeconds: 60,
@@ -126,7 +126,7 @@ func init() {
 	actions.Register(&testAction{
 		meta: actions.ActionMetadata{
 			Name:                 "test-write",
-			Scope:                "kube-api",
+			Scope:                "kube",
 			Type:                 "write",
 			ExecutionMode:        "sync",
 			TimeoutSeconds:       60,
@@ -141,7 +141,7 @@ func init() {
 	actions.Register(&testAction{
 		meta: actions.ActionMetadata{
 			Name:           "test-write-dryrun",
-			Scope:          "kube-api",
+			Scope:          "kube",
 			Type:           "read",
 			ExecutionMode:  "sync",
 			TimeoutSeconds: 60,
@@ -202,7 +202,7 @@ func testHandlerWithCustomAudit(execStore store.ExecutionStore, auditStore store
 		Region:          "us-east-1",
 		JobImage:        "test:latest",
 	}, logger)
-	return New(cfg, execStore, auditStore, exec, nil, logger)
+	return New(cfg, execStore, &mockSessionStore{}, &mockBreakglassServiceStore{}, auditStore, exec, nil, logger)
 }
 
 func testHandlerWithS3(execStore store.ExecutionStore, s3Mock S3Getter) *Handler {
@@ -223,7 +223,7 @@ func testHandlerWithS3(execStore store.ExecutionStore, s3Mock S3Getter) *Handler
 		Region:          "us-east-1",
 		JobImage:        "test:latest",
 	}, logger)
-	return New(cfg, execStore, &mockAuditStore{}, exec, s3Mock, logger)
+	return New(cfg, execStore, &mockSessionStore{}, &mockBreakglassServiceStore{}, &mockAuditStore{}, exec, s3Mock, logger)
 }
 
 func doRequest(h *Handler, method, path string, body interface{}, headers map[string]string) *httptest.ResponseRecorder {
@@ -691,7 +691,7 @@ func TestHandleCreate_WhenMustGatherGatherInvalidForDeployment_ItShouldRejectBef
 		TargetCluster:            "test-cluster",
 		ExecutionDeadlineSeconds: 295,
 	}
-	h := New(cfg, execStore, &mockAuditStore{}, exec, nil, logger)
+	h := New(cfg, execStore, &mockSessionStore{}, &mockBreakglassServiceStore{}, &mockAuditStore{}, exec, nil, logger)
 
 	body := createRequest{
 		Reason: "TEST-12345",
@@ -733,7 +733,7 @@ func TestHandleCreate_WhenMustGatherSyncOverride_ItShouldReturn400(t *testing.T)
 		TargetCluster:            "test-cluster",
 		ExecutionDeadlineSeconds: 295,
 	}
-	h := New(cfg, execStore, &mockAuditStore{}, exec, nil, logger)
+	h := New(cfg, execStore, &mockSessionStore{}, &mockBreakglassServiceStore{}, &mockAuditStore{}, exec, nil, logger)
 
 	body := createRequest{
 		Reason:        "TEST-12345",
@@ -1104,7 +1104,7 @@ func testHandlerWithWorkingExecutor(execStore store.ExecutionStore) *Handler {
 		Region:          "us-east-1",
 		JobImage:        "test:latest",
 	}, logger)
-	return New(cfg, execStore, &mockAuditStore{}, exec, nil, logger)
+	return New(cfg, execStore, &mockSessionStore{}, &mockBreakglassServiceStore{}, &mockAuditStore{}, exec, nil, logger)
 }
 
 func TestHandleCreate_WhenSyncSucceeds_ItShouldReturnOutputInline(t *testing.T) {
@@ -1170,7 +1170,7 @@ func TestHandleCreate_WhenSyncFails_ItShouldReturnLogsInline(t *testing.T) {
 		Region:          "us-east-1",
 		JobImage:        "test:latest",
 	}, logger)
-	h := New(cfg, execStore, &mockAuditStore{}, exec, nil, logger)
+	h := New(cfg, execStore, &mockSessionStore{}, &mockBreakglassServiceStore{}, &mockAuditStore{}, exec, nil, logger)
 
 	body := createRequest{
 		Reason: "TEST-12345",
