@@ -967,7 +967,7 @@ func TestDynamoDBExecutionStore_ListAll_WhenDateBucketReturnsItems_ItShouldDeser
 									"createdAt":     &types.AttributeValueMemberS{Value: now},
 									"operator":      &types.AttributeValueMemberS{Value: "user@redhat.com"},
 									"executionMode": &types.AttributeValueMemberS{Value: "sync"},
-									"scope":         &types.AttributeValueMemberS{Value: "kube-api"},
+									"scope":         &types.AttributeValueMemberS{Value: "kube"},
 									"type":          &types.AttributeValueMemberS{Value: "read"},
 								},
 								{
@@ -979,7 +979,7 @@ func TestDynamoDBExecutionStore_ListAll_WhenDateBucketReturnsItems_ItShouldDeser
 									"createdAt":     &types.AttributeValueMemberS{Value: now},
 									"operator":      &types.AttributeValueMemberS{Value: "admin@redhat.com"},
 									"executionMode": &types.AttributeValueMemberS{Value: "sync"},
-									"scope":         &types.AttributeValueMemberS{Value: "aws-api"},
+									"scope":         &types.AttributeValueMemberS{Value: "aws"},
 									"type":          &types.AttributeValueMemberS{Value: "read"},
 								},
 							},
@@ -1025,7 +1025,7 @@ func TestDynamoDBExecutionStore_ListAll_WhenLimitReached_ItShouldTruncateResults
 						"createdAt":     &types.AttributeValueMemberS{Value: now.Add(-time.Duration(i) * time.Minute).Format(time.RFC3339Nano)},
 						"operator":      &types.AttributeValueMemberS{Value: "user@redhat.com"},
 						"executionMode": &types.AttributeValueMemberS{Value: "sync"},
-						"scope":         &types.AttributeValueMemberS{Value: "kube-api"},
+						"scope":         &types.AttributeValueMemberS{Value: "kube"},
 						"type":          &types.AttributeValueMemberS{Value: "read"},
 					}
 				}
