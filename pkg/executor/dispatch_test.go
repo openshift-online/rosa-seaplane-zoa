@@ -73,7 +73,7 @@ func TestDispatchAsync_WhenCalled_ItShouldCreateSTSScopedSecret(t *testing.T) {
 		meta: actions.ActionMetadata{
 			Name:           "delete-pod",
 			TimeoutSeconds: 120,
-			Scope:          "cluster",
+			Scope:          "kube",
 			RBAC: &actions.RBACConfig{
 				ClusterScoped: false,
 				Rules: []actions.RBACRule{
@@ -157,7 +157,7 @@ func TestDispatchAsync_WhenCalled_ItShouldCreateJobWithSecretEnvFrom(t *testing.
 		meta: actions.ActionMetadata{
 			Name:           "get-resource",
 			TimeoutSeconds: 60,
-			Scope:          "cluster",
+			Scope:          "kube",
 			RBAC: &actions.RBACConfig{
 				ClusterScoped: true,
 				Rules: []actions.RBACRule{
@@ -260,7 +260,7 @@ func TestDispatchAsync_WhenSTSFails_ItShouldCleanupAndReturnError(t *testing.T) 
 	action := &fakeAction{
 		meta: actions.ActionMetadata{
 			Name:  "delete-pod",
-			Scope: "cluster",
+			Scope: "kube",
 			RBAC: &actions.RBACConfig{
 				ClusterScoped: false,
 				Rules:         []actions.RBACRule{{APIGroups: []string{""}, Resources: []string{"pods"}, Verbs: []string{"delete"}}},
@@ -305,7 +305,7 @@ func TestDispatchAsync_WhenSessionPolicy_ItShouldScopeToExecutionPrefix(t *testi
 		Action: "get-resource",
 		Params: map[string]string{},
 	}
-	action := &fakeAction{meta: actions.ActionMetadata{Name: "get-resource", Scope: "cluster"}}
+	action := &fakeAction{meta: actions.ActionMetadata{Name: "get-resource", Scope: "kube"}}
 
 	_ = e.DispatchAsync(ctx, exec, action)
 
@@ -343,7 +343,7 @@ func TestDispatchAsync_WhenKubeAPIScope_ItShouldIncludeKMSInSessionPolicy(t *tes
 	}
 	action := &fakeAction{meta: actions.ActionMetadata{
 		Name:  "get-resource",
-		Scope: "kube-api",
+		Scope: "kube",
 		Type:  "read",
 		RBAC:  &actions.RBACConfig{ClusterScoped: true, Rules: []actions.RBACRule{{APIGroups: []string{""}, Resources: []string{"pods"}, Verbs: []string{"get"}}}},
 	}}
@@ -397,7 +397,7 @@ func TestDispatchAsync_WhenAWSAPIScope_ItShouldNotIncludeSessionPolicy(t *testin
 	}
 	action := &fakeAction{meta: actions.ActionMetadata{
 		Name:  "describe_vpc_endpoint",
-		Scope: "aws-api",
+		Scope: "aws",
 		Type:  "read",
 	}}
 
@@ -416,9 +416,9 @@ func TestDispatchAsync_WhenAWSAPIScope_ItShouldNotIncludeSessionPolicy(t *testin
 		t.Errorf("aws-api TA should NOT have session policy, but got: %s", *stsCall.Policy)
 	}
 
-	// Should use the aws-read role, not the uploader role
+	// Should use the aws_read role, not the uploader role
 	if *stsCall.RoleArn != "arn:aws:iam::123456789012:role/zoa-aws-read" {
-		t.Errorf("expected aws-read role, got %s", *stsCall.RoleArn)
+		t.Errorf("expected aws_read role, got %s", *stsCall.RoleArn)
 	}
 }
 
@@ -451,7 +451,7 @@ func TestDispatchAsync_WhenAWSAPIWriteScope_ItShouldUseWriteRole(t *testing.T) {
 	}
 	action := &fakeAction{meta: actions.ActionMetadata{
 		Name:  "modify_vpc_endpoint",
-		Scope: "aws-api",
+		Scope: "aws",
 		Type:  "write",
 	}}
 
@@ -462,7 +462,7 @@ func TestDispatchAsync_WhenAWSAPIWriteScope_ItShouldUseWriteRole(t *testing.T) {
 
 	stsCall := mockSTS.calls[0]
 	if *stsCall.RoleArn != "arn:aws:iam::123456789012:role/zoa-aws-write" {
-		t.Errorf("expected aws-write role for write TAs, got %s", *stsCall.RoleArn)
+		t.Errorf("expected aws_write role for write TAs, got %s", *stsCall.RoleArn)
 	}
 	if stsCall.Policy != nil {
 		t.Errorf("aws-api write TA should NOT have session policy")
@@ -497,7 +497,7 @@ func TestDispatchAsync_WhenAWSAPIScope_ItShouldSkipKubeRBAC(t *testing.T) {
 	}
 	action := &fakeAction{meta: actions.ActionMetadata{
 		Name:  "describe_vpc",
-		Scope: "aws-api",
+		Scope: "aws",
 		Type:  "read",
 		RBAC: &actions.RBACConfig{
 			ClusterScoped: false,
