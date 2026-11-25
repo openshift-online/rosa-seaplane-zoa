@@ -12,21 +12,21 @@ Guidance for AI coding assistants working in this repository.
 
 ## Three pillars (read `README.md` for detail)
 
-| Pillar              | Status  | Role                                                                          |
-| ------------------- | ------- | ----------------------------------------------------------------------------- |
-| **Boundary**        | Shipped | Ephemeral ECS Fargate shell per target VPC; entry point for all operator work |
-| **Trusted Actions** | Shipped | Audited `zoa run` from inside the boundary; ephemeral per-execution RBAC      |
-| **Break-glass**     | Planned | Emergency scoped access from boundary — see `docs/break-glass/README.md`      |
+| Pillar              | Status  | Role                                                                            |
+| ------------------- | ------- | ------------------------------------------------------------------------------- |
+| **Boundary**        | Shipped | Ephemeral ECS Fargate shell per target VPC; entry point for all operator work   |
+| **Trusted Actions** | Shipped | Audited `zoa run` from inside the boundary; ephemeral per-execution RBAC        |
+| **Break-glass**     | Shipped | Audited scoped `kubectl`/`aws` from boundary — see `docs/break-glass/README.md` |
 
 ## Architecture (short)
 
 **One Lambda image, three modes** (`HANDLER_MODE` on `zoa-lambda`):
 
-| Mode       | Where                         | Caller                             | Purpose                                                |
-| ---------- | ----------------------------- | ---------------------------------- | ------------------------------------------------------ |
-| **access** | RC account, **no VPC**        | SRE laptop (SigV4)                 | Sessions, targets, `ecs:RunTask` for boundary          |
-| **api**    | Per target VPC (RC + each MC) | Boundary task role (`ZOA_API_URL`) | TA dispatch, runs, audit, streaming downloads          |
-| **worker** | Per target VPC                | EventBridge + self-invoke          | Reconciler, GC, **session reaper**, async TA execution |
+| Mode       | Where                         | Caller                             | Purpose                                                                                 |
+| ---------- | ----------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------- |
+| **access** | RC account, **no VPC**        | SRE laptop (SigV4)                 | Sessions, targets, `ecs:RunTask` for boundary                                           |
+| **api**    | Per target VPC (RC + each MC) | Boundary task role (`ZOA_API_URL`) | TA dispatch, break-glass, runs, audit, streaming downloads                              |
+| **worker** | Per target VPC                | EventBridge + self-invoke          | Reconciler, GC, **session reaper**, async TA, break-glass lifecycle reconcile + RBAC GC |
 
 **Three container images** from this repo: `zoa-lambda`, `zoa-runner` (async Jobs on EKS), `zoa-boundary` (operator shell).
 
@@ -35,6 +35,7 @@ Guidance for AI coding assistants working in this repository.
 - **Session**: Laptop → Access Function URL → DynamoDB + ECS boundary → ECS Exec transcript (CloudWatch).
 - **TA (sync)**: Boundary → API Function URL → identity bridge (task ARN → session → operator) → EKS impersonation → inline response.
 - **TA (async)**: API dispatches Job → `zoa-runner` uploads to S3 → Worker reconciles.
+- **Break-glass**: Boundary → API (`request` → `activate`) → per-request `zoa-bg-<id>` kube creds or STS into Terraform IAM roles → stock `kubectl`/`aws`; grant TTL enforced on activate; Worker reconciles `status=expired` and GCs RBAC.
 
 Failure domains are **per target VPC** for API/Worker/boundary; **central Access** for laptop session APIs. See `README.md` (Failure Domains).
 
@@ -42,39 +43,42 @@ Failure domains are **per target VPC** for API/Worker/boundary; **central Access
 
 Start at **`docs/README.md`**. Do not duplicate long architecture in agent prompts — link instead.
 
-| Area                        | Path                                                                                                                                               |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Operator workflow           | `docs/guides/operator-workflow.md`                                                                                                                 |
-| Boundary                    | `docs/boundary/` — architecture, container image, identity bridge, session logging, session reaper                                                 |
-| Identity bridge             | `docs/boundary/identity-bridge.md`                                                                                                          |
-| Session reaper / logging    | `docs/boundary/session-reaper.md`, `docs/boundary/session-logging.md`                                                                |
-| Laptop deployment discovery | `docs/guides/deployments-discovery.md`                                                                                                             |
-| Lambda model                | `docs/architecture/lambda-model.md`, `docs/architecture/implementation.md`                                                                         |
-| API / CLI                   | `docs/api-reference.md`, `docs/cli-reference.md`                                                                                                   |
-| TAs                         | `docs/trusted-actions.md`                                                                                                                          |
-| E2E / dev                   | `docs/e2e-testing.md`, `docs/development.md`                                                                                                       |
+| Area                        | Path                                                                                                                                           |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Operator workflow           | `docs/guides/operator-workflow.md`                                                                                                             |
+| Boundary                    | `docs/boundary/` — README, architecture, execution, container image, session logging, session reaper                                           |
+| Identity bridge             | `docs/platform/identity-bridge.md` (shared runtime)                                                                                            |
+| Session reaper / logging    | `docs/boundary/session-reaper.md`, `docs/boundary/session-logging.md`                                                                          |
+| Laptop deployment discovery | `docs/guides/deployments-discovery.md`                                                                                                         |
+| Lambda model                | `docs/platform/lambda-model.md`, `docs/platform/implementation.md`                                                                             |
+| API / CLI                   | `docs/reference/api-reference.md`, `docs/reference/cli-reference.md`                                                                           |
+| Trusted Actions             | `docs/trusted-actions/` — README, architecture, execution, authoring, timeout-tuning                                                           |
+| Break-glass                 | `docs/break-glass/` — README, architecture, execution, authoring, evidence                                                                     |
+| E2E / dev                   | `docs/e2e-testing.md`, `docs/development.md`                                                                                                   |
 | Platform ADR                | [rosa-seaplane `docs/design/zoa-architecture.md`](https://github.com/openshift-online/rosa-seaplane/blob/main/docs/design/zoa-architecture.md) |
 
 ## Key directories
 
-| Path                                                                     | Purpose                                                       |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------- |
-| `cmd/zoa/`                                                               | CLI (`session`, `run`, `audit`, …)                            |
-| `cmd/zoa-lambda/`                                                        | Lambda entry (`HANDLER_MODE=api\|worker\|access`)             |
-| `cmd/zoa-runner/`                                                        | Async Job entrypoint in target EKS                            |
-| `internal/cli/`                                                          | Cobra + `APIClient` / Access client for tests                 |
-| `internal/client/`                                                       | SigV4 HTTP to Function URLs                                   |
-| `pkg/api/`                                                               | HTTP routes: TA plane (`api`) and session plane (`access.go`) |
-| `pkg/handler/`                                                           | Lambda event router (HTTP, schedules, execute events)         |
-| `pkg/executor/`                                                          | SA/RBAC, sync impersonation, async Job dispatch               |
-| `pkg/store/`                                                             | DynamoDB: executions, audit, **sessions**, targets            |
-| `pkg/scheduler/`                                                         | Reconciler, GC, **reaper** (`reaper.go`)                      |
-| `pkg/actions/`                                                           | TA framework + implementations; `conformance_test.go` gate    |
-| `pkg/boundaryexec/`, `pkg/accesscross/`, `pkg/awsecs/`, `pkg/execcreds/` | Boundary / ECS Exec / cross-account session helpers           |
-| `pkg/config/`                                                            | Env config; validates mode-specific required vars             |
-| `Containerfile`                                                          | `zoa-lambda` image                                            |
-| `Containerfile.runner`                                                   | `zoa-runner` image                                            |
-| `Containerfile.boundary`                                                 | `zoa-boundary` image                                          |
+| Path                                                                     | Purpose                                                                                                                                                       |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cmd/zoa/`                                                               | CLI (`session`, `run`, `audit`, …)                                                                                                                            |
+| `cmd/zoa-lambda/`                                                        | Lambda entry (`HANDLER_MODE=api\|worker\|access`)                                                                                                             |
+| `cmd/zoa-runner/`                                                        | Async Job entrypoint in target EKS                                                                                                                            |
+| `internal/cli/`                                                          | Cobra wiring (TA: `run`/`get`/`runs`/`actions`/`describe`; sessions: `session.go` + `session_<cmd>.go`; break-glass: `breakglass.go` + `breakglass_<cmd>.go`) |
+| `internal/client/`                                                       | SigV4 HTTP to Function URLs                                                                                                                                   |
+| `pkg/api/`                                                               | HTTP routes (API + Access); TA + break-glass + sessions                                                                                                       |
+| `pkg/handler/`                                                           | Lambda event router (HTTP, schedules, execute events)                                                                                                         |
+| `pkg/executor/`                                                          | SA/RBAC, sync impersonation, async Job dispatch                                                                                                               |
+| `pkg/store/`                                                             | DynamoDB: executions, audit, sessions, break-glass, targets                                                                                                   |
+| `pkg/scheduler/`                                                         | Reconciler, GC, **reaper** (`reaper.go`)                                                                                                                      |
+| `pkg/actions/`                                                           | TA framework + implementations; `conformance_test.go` gate                                                                                                    |
+| `pkg/breakglass/`                                                        | Profile catalog; `conformance_test.go` gate                                                                                                                   |
+| `internal/cli/breakglassactivegrants/`                                   | Boundary `active` grant file (`~/.config/zoa/breakglass/`)                                                                                                    |
+| `pkg/boundaryexec/`, `pkg/accesscross/`, `pkg/awsecs/`, `pkg/execcreds/` | Boundary / ECS Exec / cross-account session helpers                                                                                                           |
+| `pkg/config/`                                                            | Env config; validates mode-specific required vars                                                                                                             |
+| `Containerfile`                                                          | `zoa-lambda` image                                                                                                                                            |
+| `Containerfile.runner`                                                   | `zoa-runner` image                                                                                                                                            |
+| `Containerfile.boundary`                                                 | `zoa-boundary` image                                                                                                                                          |
 
 ## Build & test
 
@@ -112,9 +116,9 @@ make images-push      # dev: push lambda + runner + boundary to Quay (see Makefi
 
 ## Related repositories
 
-| Repository                                                                     | Contents                                                                         |
-| ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
-| [rosa-seaplane](https://github.com/openshift-online/rosa-seaplane)             | ZOA/boundary Terraform, image tags in `config/defaults.yaml`, rendered `deploy/` |
+| Repository                                                                 | Contents                                                                         |
+| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| [rosa-seaplane](https://github.com/openshift-online/rosa-seaplane)         | ZOA/boundary Terraform, image tags in `config/defaults.yaml`, rendered `deploy/` |
 | [rosa-seaplane-api](https://github.com/openshift-online/rosa-seaplane-api) | Platform API / operator (separate from ZOA)                                      |
 
 When bumping images for environments: commit in **this** repo, then set `zoa_lambda_image_tag`, `zoa_runner_image_tag`, and `zoa_boundary_image_tag` in rosa-seaplane `config/` and run `uv run scripts/render.py`.
