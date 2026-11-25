@@ -1,9 +1,10 @@
-# Boundary Trusted Actions catalog
+# Boundary offline catalogs (Trusted Actions + break-glass)
 
-`ZOA_ACTIONS.md` is **not stored in git**. Each boundary task start runs:
+Neither file is committed under this path. On each boundary task start, **`boundary/zoa-boundary-entrypoint.sh`** renders:
 
 ```bash
 zoa actions --offline -o markdown > /home/sre/.claude/ZOA_ACTIONS.md
+zoa breakglass profiles --offline -o markdown > /home/sre/.claude/ZOA_BREAKGLASS_PROFILES.md
 ```
 
-Target type (`rc` or `mc`) comes from **`ZOA_TARGET_TYPE`** (set by Access from target metadata).
+**`ZOA_TARGET_TYPE`** (`rc` or `mc`) is set by **Access** on `RunTask` from target metadata (same as **TYPE** in `zoa targets`). Both commands filter the embedded registry via that env (CLI: `--target-type` or `ZOA_TARGET_TYPE`). The live API remains authoritative when connected.
