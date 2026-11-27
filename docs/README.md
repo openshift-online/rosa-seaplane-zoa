@@ -6,75 +6,91 @@ Platform Terraform and accounts: [ZOA architecture (rosa-seaplane)](https://gith
 
 ## Start here
 
-| You are…               | Read                                                                                                                                                                           |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Operator** (session) | [Operator workflow](guides/operator-workflow.md) — laptop → TA sequence diagram in [Operator workflow #4](guides/operator-workflow.md#4-start-session-join-exec-and-ownership) |
-| **TA author**          | [Trusted Actions](trusted-actions.md) — writing, testing, conformance gates                                                                                                    |
-| **Contributor**        | [Development](development.md) · [E2E testing](e2e-testing.md)                                                                                                                  |
+| You are…        | Read                                                                                                     |
+| --------------- | -------------------------------------------------------------------------------------------------------- |
+| **Operator**    | [Operator workflow](guides/operator-workflow.md) — laptop → boundary → TA / break-glass → terminate      |
+| **TA author**   | [Trusted Actions](trusted-actions/authoring.md) — writing, testing, conformance gates                    |
+| **Break-glass** | [Break-glass — operator guide](break-glass/README.md) — last resort: request → `get --wait` → `activate` |
+| **Contributor** | [Shared runtime](platform/README.md) · [Development](development.md) · [E2E testing](e2e-testing.md)     |
 
 ## Guides
 
 Operator procedures and laptop-side behavior.
 
-| Document                                                | Description                                                   |
-| ------------------------------------------------------- | ------------------------------------------------------------- |
-| [Operator workflow](guides/operator-workflow.md)        | Login → deployments → session → `zoa run` → terminate         |
-| [Deployment discovery](guides/deployments-discovery.md) | Failover, `--deployments-region`, DR `--access-url` overrides |
+| Document                                                | Description                                                |
+| ------------------------------------------------------- | ---------------------------------------------------------- |
+| [Operator workflow](guides/operator-workflow.md)        | Login → session → API plane (TA + break-glass) → terminate |
+| [Deployment discovery](guides/deployments-discovery.md) | Failover, `--deployments-region`, DR `--access-url`        |
 
-## Boundary
+## Boundary (sessions pillar)
 
-The boundary is the shell. Everything else happens inside it.
+| Document                                       | Description                    |
+| ---------------------------------------------- | ------------------------------ |
+| [Boundary — README](boundary/README.md)        | Hub                            |
+| [Architecture](boundary/architecture.md)       | Control plane, SSM, lifecycle  |
+| [Execution](boundary/execution.md)             | Access Lambda session plane    |
+| [Container image](boundary/container-image.md) | `zoa-boundary`                 |
+| [Session logging](boundary/session-logging.md) | CloudWatch Exec forensics      |
+| [Session reaper](boundary/session-reaper.md)   | Deadline, idle, stale creating |
 
-| Document                                                      | Description                                                |
-| ------------------------------------------------------------- | ---------------------------------------------------------- |
-| [ZOA Boundary — architecture](boundary/architecture.md)       | Control plane, **SSM topology** (Central vs RC), lifecycle |
-| [ZOA Boundary — container image](boundary/container-image.md) | `Containerfile.boundary`, Konflux pipeline                 |
-| [ZOA Boundary — identity bridge](boundary/identity-bridge.md) | Task ARN → session → **`operator`** (TA attribution)       |
-| [ZOA Boundary — session logging](boundary/session-logging.md) | CloudWatch log groups, Grafana Explorer forensics          |
-| [ZOA Boundary — session reaper](boundary/session-reaper.md)   | Deadline, stale `creating`, idle, and operator terminate   |
+## Trusted Actions (pillar)
 
-## Trusted Actions
+| Document                                              | Description               |
+| ----------------------------------------------------- | ------------------------- |
+| [Trusted Actions — README](trusted-actions/README.md) | Hub                       |
+| [Architecture](trusted-actions/architecture.md)       | Registry, scopes, safety  |
+| [Execution](trusted-actions/execution.md)             | Sync / async, K8s objects |
+| [Authoring](trusted-actions/authoring.md)             | `pkg/actions/`            |
+| [Timeout tuning](trusted-actions/timeout-tuning.md)   | TA deadlines and limits   |
 
-TAs run from inside the boundary via `zoa run`. They are the steady-state operational model.
+## Break-glass (pillar)
 
-| Document                                 | Description                                        |
-| ---------------------------------------- | -------------------------------------------------- |
-| [TA authoring guide](trusted-actions.md) | Writing a new TA, conformance gates, RBAC patterns |
-| [API reference](api-reference.md)        | TA dispatch + Access session APIs                  |
-| [CLI reference](cli-reference.md)        | Commands, sessions, discovery, offline catalog     |
+| Document                                      | Description                             |
+| --------------------------------------------- | --------------------------------------- |
+| [Break-glass — README](break-glass/README.md) | Operator flow, two clocks               |
+| [Architecture](break-glass/architecture.md)   | Grant model, planes                     |
+| [Execution](break-glass/execution.md)         | Activate, shell wiring, GC              |
+| [Authoring](break-glass/authoring.md)         | `pkg/breakglass/`                       |
+| [Evidence](break-glass/evidence.md)           | CloudTrail / EKS audit by `zoa-bg-<id>` |
 
-## Break-glass
+**Policy:** break-glass is a one-time escape hatch; each use should produce a follow-up TA.
 
-Not implemented. See [break-glass/README.md](break-glass/README.md) for the planned stub.
+## Shared runtime (`docs/platform/`)
 
-**Policy:** break-glass is a one-time escape hatch. Every break-glass use must produce a follow-up TA that automates the same operation — the TA catalog grows monotonically so the same emergency never requires raw access twice.
+Cross-pillar Lambda, storage, identity, approval, observability. **Not** the same as `boundary/architecture.md` or pillar `architecture.md` files.
 
-## Architecture
+| Document                                           | Description                           |
+| -------------------------------------------------- | ------------------------------------- |
+| [README](platform/README.md)                       | Map of shared docs                    |
+| [Lambda model](platform/lambda-model.md)           | API, Worker, Access                   |
+| [Implementation](platform/implementation.md)       | `pkg/*` code map                      |
+| [Storage](platform/storage.md)                     | DynamoDB, S3                          |
+| [Worker routes](platform/worker-routes.md)         | Scheduled phases (TA + BG + sessions) |
+| [Identity bridge](platform/identity-bridge.md)     | Task id → operator                    |
+| [Approval workflow](platform/approval-workflow.md) | TA + break-glass peer approval        |
+| [Observability](platform/observability.md)         | EMF, Grafana                          |
 
-Cross-cutting concerns that span all three pillars.
+## Reference
 
-| Document                                         | Description                                            |
-| ------------------------------------------------ | ------------------------------------------------------ |
-| [Lambda model](architecture/lambda-model.md)     | API, Worker, Access — three modes from one image       |
-| [Implementation](architecture/implementation.md) | Package layout, execution flows, env by `HANDLER_MODE` |
-| [Storage](architecture/storage.md)               | DynamoDB tables, S3, TTL, GSIs                         |
-| [Timeout tuning](architecture/timeout-tuning.md) | TA deadlines; links to Access/boundary session limits  |
+| Document                                    | Description               |
+| ------------------------------------------- | ------------------------- |
+| [CLI reference](reference/cli-reference.md) | Commands, flags, examples |
+| [API reference](reference/api-reference.md) | HTTP routes               |
 
 ## Engineering
 
-| Document                          | Description                                                                          |
-| --------------------------------- | ------------------------------------------------------------------------------------ |
-| [Development](development.md)     | Build, test, lint, images                                                            |
-| [E2E testing](e2e-testing.md)     | Functional + monitoring suites, Makefile targets                                     |
-| [Observability](observability.md) | EMF metrics; Lambda logs in Grafana                                                  |
-| [Konflux](konflux.md)             | `rosa-seaplane-zoa-lambda`, `rosa-seaplane-zoa-runner`, `rosa-seaplane-zoa-boundary` |
+| Document                      | Description                    |
+| ----------------------------- | ------------------------------ |
+| [Development](development.md) | Build, test, lint, images      |
+| [E2E testing](e2e-testing.md) | Functional + monitoring suites |
+| [Konflux](konflux.md)         | Component pipelines            |
 
 ## Doc conventions
 
-- **`docs/README.md`** — single index for all ZOA docs (no per-directory READMEs).
-- **`guides/`** — end-to-end operator procedures.
-- **`boundary/`** — boundary pillar: architecture, image, identity, logging, reaper.
-- **`architecture/`** — runtime and storage shared across API, Worker, and Access.
-- **Reference** (`api-reference.md`, `cli-reference.md`) — contracts; keep in sync with code.
+- **`docs/README.md`** — single index for all ZOA docs.
+- **`guides/`** — cross-pillar operator procedures.
+- **`boundary/`**, **`trusted-actions/`**, **`break-glass/`** — three pillars; homologous files where applicable: `README.md`, `architecture.md`, `execution.md`, `authoring.md` (TA + BG only).
+- **`platform/`** — shared runtime (Lambda image, storage, identity bridge, approval, observability).
+- **`reference/`** — CLI and API contracts; keep in sync with code.
 
 Platform ADRs live in **rosa-seaplane**; implementation detail lives here with the code.

@@ -61,7 +61,7 @@ against `kube-system/coredns`, cooldown enforcement, all CLI commands (`get`, `r
 
 **Full** (`make test-e2e`, monitoring runs without label filter): all smoke monitoring specs plus identity bridge raw metrics, `zoa:identity_bridge_hit_rate` recording rule values, boundary Container Insights TaskCount, and no critical alerts in `firing` state when those tests exist.
 
-See [docs/observability.md](observability.md) for the metrics catalog and alerting philosophy.
+See [Observability](platform/observability.md) for the metrics catalog and alerting philosophy.
 
 **Runner:** Functional and monitoring e2e use **`ginkgo -vv`** (spec names, steps, `GinkgoWriter`
 output — same style as `rosa-seaplane-api` `test-e2e-platform-monitoring`). Monitoring also writes
@@ -421,7 +421,7 @@ cleans up. Also **`join --exec-script 'false'`** after **`start --no-connect -o 
 Each parallel Ginkgo worker (RC vs MC) runs the same stories against its target (`regional` vs `mc01`).
 **`session start|join --exec-script`** avoids an interactive PTY on the CI runner; the behavior under test is
 still “SRE inside the boundary task.” Session id format and CLI output for automation are in
-[CLI reference](cli-reference.md#session-join) and [operator workflow](guides/operator-workflow.md).
+[CLI reference](reference/cli-reference.md#session-join) and [operator workflow](guides/operator-workflow.md).
 
 #### When these specs run
 

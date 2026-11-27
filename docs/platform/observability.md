@@ -75,7 +75,7 @@ and SLO panels typically use the `_p99` series.
 
 **Access HTTP `Cluster` dimension**
 
-- **Session routes** (start, join, terminate, exec-attached): ZOA **target id** (same as audit `TARGET`, e.g. ephemeral MC id).
+- **Session routes** (start, join, terminate, exec-attached): ZOA **target id** (same as audit `TARGET`, e.g. `regional` or `mc01`).
 - **Deployment routes** (`/health`, `/version`, targets list, sessions list/history): **`DEPLOYMENT_NAME`** (regional deployment id).
 
 The Grafana dashboard filters session Access traffic with `$cluster`; deployment
@@ -95,8 +95,8 @@ YACE exposes EMF dimensions as Prometheus labels (`dimension_Cluster`, `dimensio
 `cluster_type` after remote-write to Thanos. The dashboard **`$cluster`** variable filters on the
 Prometheus `cluster` label (aligned with EMF **`Cluster`** for most TA/API/worker series).
 
-The EMF **`Cluster`** value is the ZOA **target id** (RC or MC VPC id, e.g. `eph-…-regional` /
-`eph-…-mc01`) for API Lambdas, Worker ticks, TA executions, and identity-bridge lookups. **Access
+The EMF **`Cluster`** value is the ZOA **target id** (RC or MC VPC id, e.g. `regional` or `mc01`)
+for API Lambdas, Worker ticks, TA executions, and identity-bridge lookups. **Access
 HTTP is mixed:** session routes use the session **target id**; deployment-wide routes use
 **`DEPLOYMENT_NAME`** instead (see above). Those deployment-scoped series **do not** appear when
 you filter only a target id in `$cluster` — the Access availability SLO stat sums all Access HTTP
@@ -302,17 +302,17 @@ Terraform creates one log group per Lambda function (`terraform/modules/zoa-lamb
 | **Access** | **RC account only** (session plane) | `/aws/lambda/<regional_id>-zoa-access` |
 
 - **`<cluster_id>`** — Seaplane target id for that VPC (`regional_id` on the RC stack,
-  `management_id` on each MC stack), e.g. `eph-1935238e-regional`, `eph-1935238e-mc01`.
+  `management_id` on each MC stack), e.g. `regional`, `mc01`.
 - **`<regional_id>`** — RC cluster id from `cluster_naming.rc_pattern` (same value as
   the RC `cluster_id` in typical layouts). Access is **one function per regional
   deployment**, not per MC.
 
-**Example (ephemeral RC, profile `rrp-regional-dev`, `us-east-1`):**
+**Example (deployment `us-east-1`, RC target `regional`):**
 
 ```
-/aws/lambda/eph-1935238e-regional-zoa-access
-/aws/lambda/eph-1935238e-regional-zoa-api
-/aws/lambda/eph-1935238e-regional-zoa-worker
+/aws/lambda/regional-zoa-access
+/aws/lambda/regional-zoa-api
+/aws/lambda/regional-zoa-worker
 ```
 
 On an MC account, expect `/aws/lambda/<mc_id>-zoa-api` and `-zoa-worker` only (no
