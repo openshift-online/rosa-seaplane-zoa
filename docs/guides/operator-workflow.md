@@ -1,12 +1,12 @@
 # ZOA Boundary — SRE access guide
 
-End-to-end flow for audited access: laptop identity → discover deployments/targets → start a boundary session → work inside the container (TAs, optional Claude) → disconnect Exec → terminate the session from the laptop. Session **terminal I/O** is recorded to CloudWatch (ECS Exec PTY); see [session logging](../boundary/session-logging.md).
+End-to-end flow for audited access: laptop identity → discover deployments/targets → start a boundary session → work inside the container (**Trusted Actions**, optional **break-glass**, optional Claude) → disconnect Exec → terminate the session from the laptop. Session **terminal I/O** is recorded to CloudWatch (ECS Exec PTY); see [session logging](../boundary/session-logging.md).
 
 ## Prerequisites
 
 1. **Kerberos ticket** — `kinit` with your Red Hat corporate principal (same as other Seaplane / ROSA internal tooling).
 2. **Central account session** — Log into the **Central AWS account** for the environment (e.g. integration, stage) using **Red Hat SAML** (`rh-aws-saml-login` or your team’s wrapper). Your active credentials must be able to read SSM deployment parameters and assume the ZOA Access **invoker** role.
-3. **`zoa` CLI** — Install from [CLI reference](../cli-reference.md#install). Version should match or be compatible with the deployed Access Lambda.
+3. **`zoa` CLI** — Install from [CLI reference](../reference/cli-reference.md#install). Version should match or be compatible with the deployed Access Lambda.
 4. **`session-manager-plugin`** — Required for `zoa session join` (ECS Exec).
 
 Direct `kubectl` / `oc` against fleet clusters is **not** the production path; use boundary sessions and Trusted Actions.
@@ -106,29 +106,30 @@ sequenceDiagram
   SRE->>ECS: execute-command SSM WebSocket
   ECS->>CW: PTY transcript per exec session id
 
-  Note over ECS,EKS: Trusted Action
-  ECS->>API: zoa run SigV4 task role ARN
+  Note over ECS,EKS: API plane TA or break-glass
+  ECS->>API: zoa run or breakglass SigV4 task role ARN
   API->>DDB: GetByTaskID task id GSI
   DDB-->>API: operator sessionId
-  API->>EKS: ephemeral SA impersonation RBAC
-  API->>DDB: execution + audit rows
-  API-->>ECS: TA output stream
+  API->>EKS: TA impersonation or break-glass RBAC STS
+  API->>DDB: execution audit and/or break-glass grant rows
+  API-->>ECS: TA output or break-glass credential metadata
 ```
 
-| Step                       | Credential        | Human in audit                                                             |
-| -------------------------- | ----------------- | -------------------------------------------------------------------------- |
-| `zoa deployments`          | Central hub role  | (SSM read only)                                                            |
-| `zoa targets`, `session *` | Invoker + SigV4   | Invoker session name → `operator`                                          |
-| `session join`             | Invoker           | Must match session `operator`                                              |
-| ECS Exec                   | Vended exec creds | Same human; one task ARN                                                   |
-| `zoa run`                  | ECS **task role** | [Identity bridge](../boundary/identity-bridge.md) (`task_id` → `operator`) |
+| Step                                  | Credential        | Human in audit                                                             |
+| ------------------------------------- | ----------------- | -------------------------------------------------------------------------- |
+| `zoa deployments`                     | Central hub role  | (SSM read only)                                                            |
+| `zoa targets`, `session *`            | Invoker + SigV4   | Invoker session name → `operator`                                          |
+| `session join`                        | Invoker           | Must match session `operator`                                              |
+| ECS Exec                              | Vended exec creds | Same human; one task ARN                                                   |
+| `zoa run`                             | ECS **task role** | [Identity bridge](../platform/identity-bridge.md) (`task_id` → `operator`) |
+| `zoa breakglass request` / `activate` | ECS **task role** | Same bridge → `operator` on grant rows + audit (`req_session_id`, …)       |
 
 #### ECS Exec script (automation)
 
 Use **`--exec-script '<bash script>'`** on **`zoa session start`** or **`zoa session join`** when you need Trusted Actions or shell checks **without** an interactive PTY on the laptop (PagerDuty runbooks, CI, Ansible). The CLI still calls Access **`session join`**, vends scoped Exec credentials, and runs **`session-manager-plugin`** in scripted (non-interactive) mode — the same audit path as interactive Exec (CloudWatch log stream per Exec session id; Access records **`exec_session_ids`**).
 
-| Pattern                                                                          | When to use                                                                               |
-| -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Pattern                                                                                | When to use                                                                               |
+| -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | **`session start … --reason … --exec-script '…'`**                                     | One-shot: provision boundary task, run script, exit Exec. Preferred for automation.       |
 | **`session start … --no-connect -o json`** then **`session join … --exec-script '…'`** | Need session metadata as JSON before Exec, or attach later from another step.             |
 | **`session join … --exec-script '…'`**                                                 | Reconnect to an existing session and run a script (second operator visit, e2e reconnect). |
@@ -171,6 +172,7 @@ On first interactive login:
 **Work:**
 
 - **`zoa run …`** — Trusted Actions (audited in DynamoDB). Output appears in the **same PTY** (Exec logs).
+- **`zoa breakglass …`** — last-resort grants on the same **API** URL; human **`operator`** on each request comes from the **identity bridge**, not the shell env (see below).
 - **Claude Code** — optional; uses the same shell context. Prefer driving changes through **`zoa run`**; Claude output and approvals appear in the PTY transcript. Plain **`claude`** starts a new conversation; **`claude --resume`** (no args) opens a session list to continue a prior chat in the same ECS task (**`claude --continue`** for the latest). Details: [boundary container image — Claude Code](../boundary/container-image.md#claude-code-in-a-boundary-task) and **`~/.claude/CLAUDE.md`** in the image.
 
 ### 6. Leave the shell vs end the session
@@ -198,11 +200,11 @@ Inside a boundary container the situation is different: many tasks share the **s
 
 ### Three credential layers (do not mix them)
 
-| Layer            | Where           | AWS credentials                                                            | What it proves                                                           |
-| ---------------- | --------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| **1. Access**    | Laptop          | Central hub → **invoker** role                                             | You may call **session/target** APIs on the Access Function URL          |
-| **2. ECS Exec**  | Laptop → shell  | **Vended** short-lived creds (exec-scoped role + tight **session policy**) | You may open **SSM/ECS Exec only on this one task**                      |
-| **3. API (TAs)** | Inside boundary | **ECS task role** (shared role per task definition)                        | You may call **`zoa run` / actions** on the per-VPC **API** Function URL |
+| Layer            | Where           | AWS credentials                                                            | What it proves                                                                                      |
+| ---------------- | --------------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| **1. Access**    | Laptop          | Central hub → **invoker** role                                             | You may call **session/target** APIs on the Access Function URL                                     |
+| **2. ECS Exec**  | Laptop → shell  | **Vended** short-lived creds (exec-scoped role + tight **session policy**) | You may open **SSM/ECS Exec only on this one task**                                                 |
+| **3. API plane** | Inside boundary | **ECS task role** (shared role per task definition)                        | You may call **`zoa run`**, **break-glass**, and related routes on the per-VPC **API** Function URL |
 
 ```mermaid
 flowchart TB
@@ -237,19 +239,20 @@ Only an SRE who passes **both** checks:
 
 Knowing a task id is **not** enough; you need a successful **join** as the session owner.
 
-### Inside the boundary: Trusted Actions and the identity bridge
+### Inside the boundary: API plane and the identity bridge
 
-Boundary tasks share one **ECS task role** per target; the API sees the **task id** in the SigV4 ARN, not your username. The API resolves **you** via DynamoDB (**task id → session → `operator`**). Shell env vars (`ZOA_OPERATOR`, etc.) are UX only.
+Boundary tasks share one **ECS task role** per target. Every **`zoa`** call on **`ZOA_API_URL`** — **`zoa run`**, **`zoa breakglass request` / `activate`**, audit query, etc. — is signed with that role. SigV4 exposes the **ECS task id** as the STS session name, not your username. The API resolves the human **`operator`** (and ZOA **`session_id`**) via DynamoDB (**task id → session row → `operator`**). That same resolution stamps **TA executions**, **audit**, and **break-glass grant** rows. Shell env vars (`ZOA_OPERATOR`, etc.) are **UX only**; they are not audit truth.
 
-| Where you run `zoa` | Function URL | Credentials | How **operator** is determined                    |
-| ------------------- | ------------ | ----------- | ------------------------------------------------- |
-| Laptop (Access)     | Access       | Invoker     | Invoker ARN session name                          |
-| Laptop (Exec)       | ECS/SSM APIs | Vended exec | Same human; one task ARN                          |
-| Boundary container  | API          | Task role   | [Identity bridge](../boundary/identity-bridge.md) |
+| Where you run `zoa` | Function URL | Credentials | How **operator** is determined                     |
+| ------------------- | ------------ | ----------- | -------------------------------------------------- |
+| Laptop (Access)     | Access       | Invoker     | Invoker ARN session name                           |
+| Laptop (Exec)       | ECS/SSM APIs | Vended exec | Same human; one task ARN                           |
+| Boundary container  | API          | Task role   | [Identity bridge](../platform/identity-bridge.md)  |
+| Laptop (peer)       | Access       | Invoker     | Invoker ARN — `zoa approve` / `reject` (no bridge) |
 
-Full design: [Identity bridge](../boundary/identity-bridge.md). Control-plane split: [Boundary architecture](../boundary/architecture.md).
+Full design: [Identity bridge](../platform/identity-bridge.md) (TA + break-glass + API audit). Control-plane split: [Boundary architecture](../boundary/architecture.md).
 
-Raw **`aws`** / **`oc`** from the boundary today use the **task role** (shared in CloudTrail). Planned break-glass: short-lived STS from a ZOA API path — [break-glass](../break-glass/README.md).
+**Break-glass (shipped):** **`request`** and **`activate`** use the **task role** + identity bridge above. Stock **`kubectl`** / **`aws`** use **short-lived creds** only after **`zoa breakglass activate <id>`** (kube SA token or STS into profile-scoped IAM roles). Without an active grant, the shell has **no** kubeconfig and does not point **`aws`** at break-glass files — the ECS **task role** remains for **`zoa`** only. See [Break-glass](../break-glass/README.md) and [break-glass execution](../break-glass/execution.md).
 
 ## Discover deployments
 
@@ -303,7 +306,35 @@ zoa run get_resource --resource pods -n openshift-ingress --reason ROSAENG-1234
 
 **`--reason` is required** on every `zoa run` (Jira issue or PagerDuty incident, e.g. `ROSAENG-1234`, `#123456`).
 
-Read [Trusted Actions guide](../trusted-actions.md) for authoring; [CLAUDE.md](https://github.com/openshift-online/rosa-seaplane-zoa/blob/main/boundary/home-sre/.claude/CLAUDE.md) in the image explains Claude + TA rules.
+Read [Trusted Actions guide](../trusted-actions/authoring.md) for authoring; [CLAUDE.md](https://github.com/openshift-online/rosa-seaplane-zoa/blob/main/boundary/home-sre/.claude/CLAUDE.md) in the image explains Claude + TA rules.
+
+**Break-glass (last resort):** prefer **`zoa run`**. When no TA fits the operation, use break-glass once, then add a TA so the next incident does not need raw access. **`request`** / **`activate`** attribute **`operator`** through the same [identity bridge](../platform/identity-bridge.md) as **`zoa run`**.
+
+```bash
+# 1) Check the registered Trusted Actions first
+zoa actions
+zoa describe get_resource
+zoa describe delete_pod
+
+# 2) Break-glass only when no TA in the catalog covers the operation
+zoa breakglass profiles --scope kube
+zoa breakglass describe kube_write
+zoa breakglass request kube_write --reason ROSAENG-1234
+zoa breakglass get <request-id> --wait
+# Today: auto-approve → stderr ✓ active, stdout APPROVAL approved. With peer approval later: same wait after laptop zoa approve.
+
+# 3) Activate in THIS boundary target (RC grant from RC session, MC grant from that MC)
+zoa breakglass activate <request-id>
+kubectl get pods -n kube-system
+# PS1 shows [BG: kube=… grant~… cred~…] — see break-glass/README.md
+
+# 4) Laptop peer approve only when profile approval is not none
+# zoa approve <deployment>/<request-id>
+
+# 5) Follow-up: ship a TA in pkg/actions — policy in break-glass/README.md
+```
+
+Full clocks, list/filter semantics, and errors: [break-glass/README.md](../break-glass/README.md), [CLI — break-glass](../reference/cli-reference.md#break-glass), [API errors](../reference/api-reference.md#break-glass-http-errors).
 
 ## End a session
 
