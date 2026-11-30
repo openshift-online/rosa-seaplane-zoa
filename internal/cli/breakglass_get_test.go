@@ -31,10 +31,10 @@ func TestRenderBreakglassGetHuman_WhenApproved_ItShouldPrintStdoutMetadata(t *te
 
 func TestRenderBreakglassGetHuman_WhenProvenance_ItShouldUseUpperSnakeLabels(t *testing.T) {
 	req := &client.BreakglassRequest{
-		RequestID:     "abc",
-		ReqSessionID:  "sess-1",
-		ReqSignerARN:  "arn:aws:sts::123:assumed-role/x/y",
-		ReqTaskID:     "task-1",
+		RequestID:    "abc",
+		ReqSessionID: "sess-1",
+		ReqSignerARN: "arn:aws:sts::123:assumed-role/x/y",
+		ReqTaskID:    "task-1",
 	}
 	var buf bytes.Buffer
 	renderBreakglassGetHuman(&buf, req, false)

@@ -235,4 +235,3 @@ func listAudit(ctx context.Context, global *GlobalOptions, opts *auditOptions) e
 
 	return nil
 }
-

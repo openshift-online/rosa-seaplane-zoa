@@ -179,7 +179,7 @@ test-e2e-zoa-smoke: build $(GINKGO)
 	$(call run_e2e_parallel,--timeout=8m --label-filter=smoke)
 
 # test-e2e-monitoring runs only the observability validation suite.
-# Requires RHOBS_API_URL (fails if unset). See docs/observability.md.
+# Requires RHOBS_API_URL (fails if unset). See docs/platform/observability.md.
 test-e2e-monitoring: $(GINKGO)
 	$(call run_e2e_monitoring,)
 

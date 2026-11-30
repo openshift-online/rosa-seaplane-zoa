@@ -178,7 +178,7 @@ func runActionResult(tgt target, action string, extra ...string) (map[string]int
 // expectExecutionWithoutBoundarySessionID asserts a TA run from the e2e worker profile
 // (direct zoa run to the API Lambda, not from a boundary task) has no identity-bridge
 // session link. session_id is populated only when the API caller is a boundary ECS task
-// and ResolveIdentity hits boundary-sessions (see docs/boundary/identity-bridge.md).
+// and ResolveIdentity hits boundary-sessions (see docs/platform/identity-bridge.md).
 func expectExecutionWithoutBoundarySessionID(exec map[string]interface{}) {
 	sid, ok := exec["session_id"]
 	if !ok {

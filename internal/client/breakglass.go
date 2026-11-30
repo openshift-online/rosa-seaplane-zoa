@@ -14,28 +14,28 @@ type BreakglassActivateEvent struct {
 }
 
 type BreakglassRequest struct {
-	RequestID        string   `json:"id"`
-	Profile          string   `json:"profile"`
-	Reason           string   `json:"reason"`
-	Operator         string   `json:"operator"`
-	Status           string   `json:"status"`
-	TargetCluster    string   `json:"target_cluster"`
-	TargetType       string   `json:"target_type,omitempty"`
-	Approval         string   `json:"approval,omitempty"`
-	ReqSignerARN     string   `json:"req_signer_arn,omitempty"`
-	ReqSessionID     string   `json:"req_session_id,omitempty"`
-	ReqTaskID        string   `json:"req_task_id,omitempty"`
-	AccountID        string   `json:"account_id,omitempty"`
-	Revision         string   `json:"revision,omitempty"`
-	CreatedAt        string   `json:"created_at,omitempty"`
-	RequestExpiresAt string   `json:"request_expires_at,omitempty"`
-	GrantExpiresAt   string   `json:"grant_expires_at,omitempty"`
-	ExpiredAt        string   `json:"expired_at,omitempty"`
-	DecidedAt        string   `json:"decided_at,omitempty"`
-	DecidedBy        string   `json:"decided_by,omitempty"`
+	RequestID        string                    `json:"id"`
+	Profile          string                    `json:"profile"`
+	Reason           string                    `json:"reason"`
+	Operator         string                    `json:"operator"`
+	Status           string                    `json:"status"`
+	TargetCluster    string                    `json:"target_cluster"`
+	TargetType       string                    `json:"target_type,omitempty"`
+	Approval         string                    `json:"approval,omitempty"`
+	ReqSignerARN     string                    `json:"req_signer_arn,omitempty"`
+	ReqSessionID     string                    `json:"req_session_id,omitempty"`
+	ReqTaskID        string                    `json:"req_task_id,omitempty"`
+	AccountID        string                    `json:"account_id,omitempty"`
+	Revision         string                    `json:"revision,omitempty"`
+	CreatedAt        string                    `json:"created_at,omitempty"`
+	RequestExpiresAt string                    `json:"request_expires_at,omitempty"`
+	GrantExpiresAt   string                    `json:"grant_expires_at,omitempty"`
+	ExpiredAt        string                    `json:"expired_at,omitempty"`
+	DecidedAt        string                    `json:"decided_at,omitempty"`
+	DecidedBy        string                    `json:"decided_by,omitempty"`
 	ActivateEvents   []BreakglassActivateEvent `json:"activate_events,omitempty"`
-	DecisionNote     string   `json:"decision_note,omitempty"`
-	Kind             string   `json:"kind,omitempty"`
+	DecisionNote     string                    `json:"decision_note,omitempty"`
+	Kind             string                    `json:"kind,omitempty"`
 }
 
 type BreakglassProfileList struct {

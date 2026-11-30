@@ -81,9 +81,9 @@ func TestHandleActivateBreakglassRequest_WhenGrantTargetDiffersFromDeployment_It
 		GrantExpiresAt: time.Now().Add(time.Hour).Format(time.RFC3339Nano),
 	}}
 	cfg := &config.Config{
-		HandlerMode:    "api",
-		TargetCluster:  "eph-mc01",
-		WriteCooldownSeconds: 300,
+		HandlerMode:            "api",
+		TargetCluster:          "eph-mc01",
+		WriteCooldownSeconds:   300,
 		MaxConcurrentPerTarget: 5,
 	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
