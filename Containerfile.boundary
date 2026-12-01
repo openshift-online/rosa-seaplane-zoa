@@ -8,10 +8,10 @@
 # are checksum-verified.
 
 # Use versioned multi-arch tags, not per-architecture manifest digests.
-ARG BASE_IMAGE=registry.access.redhat.com/ubi9/ubi-minimal:9.9-1795198179
+ARG BASE_IMAGE=registry.access.redhat.com/ubi9/ubi-minimal:9.9-1796072640
 
 # Use the same versioned multi-arch go-toolset tag as the other ZOA images.
-ARG BUILDER_IMAGE=registry.access.redhat.com/ubi9/go-toolset:1.27.3-1795320499
+ARG BUILDER_IMAGE=registry.access.redhat.com/ubi9/go-toolset:1.27.4-1796061122
 
 # --------------------------------------------------------------------------
 # builder — Go build (zoa CLI)
@@ -49,7 +49,7 @@ FROM ${BASE_IMAGE} AS tools
 
 ARG TARGETARCH=amd64
 # renovate: datasource=github-releases depName=kubernetes/kubernetes
-ARG KUBECTL_VERSION="v1.37.2"
+ARG KUBECTL_VERSION="v1.37.3"
 
 # ubi-minimal includes curl-minimal; do not install full curl (package conflict).
 WORKDIR /tools
@@ -78,7 +78,7 @@ ARG TARGETARCH=amd64
 # aws/aws-cli publishes stable versions as git tags, not GitHub Releases.
 # MintMaker matches this ARG via renovate.json (github-tags, x.y.z only).
 # renovate: datasource=github-tags depName=aws/aws-cli
-ARG AWS_CLI_VERSION="2.42.2"
+ARG AWS_CLI_VERSION="2.42.5"
 
 RUN microdnf install --assumeyes --nodocs unzip && microdnf clean all
 
@@ -108,7 +108,7 @@ FROM ${BASE_IMAGE} AS claude-builder
 
 ARG TARGETARCH=amd64
 # renovate: datasource=github-releases depName=anthropics/claude-code
-ARG CLAUDE_CODE_VERSION="2.1.331"
+ARG CLAUDE_CODE_VERSION="2.1.332"
 ENV CLAUDE_CODE_VERSION="${CLAUDE_CODE_VERSION}"
 
 RUN microdnf install --assumeyes --nodocs tar gzip && microdnf clean all
