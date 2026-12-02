@@ -369,7 +369,7 @@ func (h *Handler) handleListActions(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_query", "elevated is not a trusted-action type")
 		return
 	}
-	allActions := actions.ListCatalog()
+	allActions := actions.List()
 	metas := make([]interface{}, 0, len(allActions))
 	for _, a := range allActions {
 		meta := a.Metadata()

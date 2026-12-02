@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/openshift-online/rosa-seaplane-zoa/pkg/actions"
 	"github.com/openshift-online/rosa-seaplane-zoa/pkg/config"
 	"github.com/openshift-online/rosa-seaplane-zoa/pkg/executor"
 	"github.com/openshift-online/rosa-seaplane-zoa/pkg/store"
@@ -35,6 +36,32 @@ func TestHandleListActions_WhenCalled_ItShouldReturnAllRegistered(t *testing.T) 
 	}
 	if len(items) == 0 {
 		t.Error("expected at least one action in the list")
+	}
+}
+
+func TestHandleListActions_WhenTargetTypeMC_ItShouldOmitRCOnlyActions(t *testing.T) {
+	actions.SetTargetType(actions.TargetTypeMC)
+	t.Cleanup(func() { actions.SetTargetType("") })
+
+	h := testHandler(&mockExecStore{})
+	rr := doRequest(h, "GET", "/api/v0/trusted-actions", nil, defaultHeaders())
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+
+	var resp struct {
+		Items []struct {
+			Name string `json:"name"`
+		} `json:"items"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&resp); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	for _, item := range resp.Items {
+		switch item.Name {
+		case "get_db_resource", "list_db_gvks":
+			t.Fatalf("expected %q omitted on mc endpoint, got in list", item.Name)
+		}
 	}
 }
 
