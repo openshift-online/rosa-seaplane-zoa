@@ -455,6 +455,33 @@ func liveActionNames(tgt target) []string {
 	return names
 }
 
+// Mixed-fleet e2e (PR break-glass / scope rename): CLI+e2e on branch vs conflict Lambda on main.
+// Revert after rosa-seaplane zoa image bump — grep CLEANUP(scope-wire-format) in test/e2e.
+//
+// credentialScopeFamily maps legacy scope wire values to canonical kube/aws.
+// CLEANUP(scope-wire-format): delete this helper; use Equal("kube") / Equal("aws") in specs.
+func credentialScopeFamily(scope string) string {
+	switch strings.TrimSpace(scope) {
+	case "kube-api":
+		return "kube"
+	case "aws-api":
+		return "aws"
+	default:
+		return strings.TrimSpace(scope)
+	}
+}
+
+// expectCredentialScope accepts kube|aws or legacy kube-api|aws-api from live Lambdas.
+// CLEANUP(scope-wire-format): replace callers with Expect(...).To(Equal(canonical)).
+func expectCredentialScope(actual interface{}, canonical string) {
+	s, ok := actual.(string)
+	if !ok {
+		Expect(ok).To(BeTrue(), "scope should be a string, got %T", actual)
+		return
+	}
+	Expect(credentialScopeFamily(s)).To(Equal(canonical), "scope %q", s)
+}
+
 // liveActionScopes returns name→scope for TAs registered on the given endpoint.
 func liveActionScopes(tgt target) map[string]string {
 	out, err := runZoa(tgt, "actions", "-o", "json")
