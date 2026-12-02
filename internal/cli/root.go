@@ -214,7 +214,8 @@ func getClient(opts *GlobalOptions) (APIClient, error) {
 	if opts.ClientFactory != nil {
 		return opts.ClientFactory(opts)
 	}
-	// When ZOA_API_URL is set, use it directly with the caller's credentials.
+	// ZOA_API_URL: regional API Lambda. Long-term: boundary-only (see awsboundary.go).
+	// Temporary: CI TA e2e may call direct with profiles via loadCallerAPIAWSConfig.
 	if opts.APIURL != "" {
 		return newRealClient(opts)
 	}
@@ -226,11 +227,11 @@ func getClient(opts *GlobalOptions) (APIClient, error) {
 	return nil, fmt.Errorf("ZOA_API_URL not set and no --deployment provided")
 }
 
-// newRealClient creates a client using the caller's existing credentials
-// and the explicit API URL.
+// newRealClient: explicit API Function URL. Credential split in loadAPIAWSConfigForRealClient
+// (boundary task role = target; caller profiles = temporary for direct TA e2e from CI).
 func newRealClient(opts *GlobalOptions) (*client.Client, error) {
 	ctx := context.Background()
-	cfg, err := loadBoundaryAPIAWSConfig(ctx, opts.Region)
+	cfg, err := loadAPIAWSConfigForRealClient(ctx, opts.Region)
 	if err != nil {
 		return nil, fmt.Errorf("loading AWS config: %w", err)
 	}
