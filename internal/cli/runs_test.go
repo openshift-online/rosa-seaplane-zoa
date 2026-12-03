@@ -52,7 +52,7 @@ func TestListRuns_WhenExecutionsExist_ItShouldReturnNilError(t *testing.T) {
 						Action:        "get_pods",
 						TargetCluster: "mc-useast1-1",
 						Status:        "succeeded",
-						Scope:         "kube-api",
+						Scope:         "kube",
 						Type:          "read",
 						ExecutionMode: "sync",
 						Operator:      "arn:aws:iam::123456:user/slopezma",
@@ -101,8 +101,8 @@ func TestListRuns_WhenFiltersProvided_ItShouldPassQueryParameters(t *testing.T) 
 			if query.Get("action") != "rollout_restart" {
 				t.Errorf("expected action=rollout_restart, got %q", query.Get("action"))
 			}
-			if query.Get("scope") != "kube-api" {
-				t.Errorf("expected scope=kube-api, got %q", query.Get("scope"))
+			if query.Get("scope") != "kube" {
+				t.Errorf("expected scope=kube, got %q", query.Get("scope"))
 			}
 			if query.Get("type") != "write" {
 				t.Errorf("expected type=write, got %q", query.Get("type"))
@@ -125,7 +125,7 @@ func TestListRuns_WhenFiltersProvided_ItShouldPassQueryParameters(t *testing.T) 
 		target:        "mc-useast1-1",
 		status:        "failed",
 		action:        "rollout_restart",
-		scope:         "kube-api",
+		scope:         "kube",
 		actionType:    "write",
 		executionMode: "async",
 		dryRun:        true,

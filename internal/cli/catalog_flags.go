@@ -7,6 +7,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/openshift-online/rosa-seaplane-zoa/internal/cli/actioncatalog"
+	"github.com/openshift-online/rosa-seaplane-zoa/internal/cli/profilecatalog"
 	"github.com/openshift-online/rosa-seaplane-zoa/internal/cli/targettype"
 )
 
@@ -43,6 +44,16 @@ func printOfflineCatalogNotice() {
 	fmt.Fprintln(os.Stderr, actioncatalog.OfflineNotice)
 }
 
+func printOfflineProfileCatalogNotice() {
+	fmt.Fprintln(os.Stderr, profilecatalog.OfflineNotice)
+}
+
 func resolveCatalogTargetType(opts *catalogOptions) (string, error) {
 	return targettype.Resolve(opts.targetType)
+}
+
+// errMarkdownCatalogOnly is returned when describe (or similar) is invoked with -o markdown.
+// Markdown output is only for offline catalog commands (actions/profiles --offline -o markdown).
+func errMarkdownCatalogOnly(offlineCatalogCmd string) error {
+	return fmt.Errorf("-o markdown is only for the offline catalog; use `%s`", offlineCatalogCmd)
 }

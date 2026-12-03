@@ -15,6 +15,8 @@ import (
 
 	"github.com/openshift-online/rosa-seaplane-zoa/internal/version"
 	"github.com/openshift-online/rosa-seaplane-zoa/pkg/actions"
+	"github.com/openshift-online/rosa-seaplane-zoa/pkg/breakglass"
+	"github.com/openshift-online/rosa-seaplane-zoa/pkg/catalog"
 	"github.com/openshift-online/rosa-seaplane-zoa/pkg/config"
 	"github.com/openshift-online/rosa-seaplane-zoa/pkg/executor"
 	"github.com/openshift-online/rosa-seaplane-zoa/pkg/metrics"
@@ -27,45 +29,35 @@ type S3Getter interface {
 }
 
 type Handler struct {
-	cfg            *config.Config
-	executionStore store.ExecutionStore
-	auditStore     store.AuditStore
-	sessionStore   store.SessionStore
-	executor       *executor.Executor
-	s3Client       S3Getter
-	logger         *slog.Logger
-	mux            *http.ServeMux
+	cfg             *config.Config
+	executionStore  store.ExecutionStore
+	sessionStore    store.SessionStore
+	breakglassStore store.BreakglassStore
+	auditStore      store.AuditStore
+	executor        *executor.Executor
+	s3Client        S3Getter
+	logger          *slog.Logger
+	mux             *http.ServeMux
 }
 
-func New(cfg *config.Config, execStore store.ExecutionStore, auditStore store.AuditStore, exec *executor.Executor, s3Client S3Getter, logger *slog.Logger, opts ...HandlerOption) *Handler {
+func New(cfg *config.Config, execStore store.ExecutionStore, sessionStore store.SessionStore, breakglassStore store.BreakglassStore, auditStore store.AuditStore, exec *executor.Executor, s3Client S3Getter, logger *slog.Logger) *Handler {
 	h := &Handler{
-		cfg:            cfg,
-		executionStore: execStore,
-		auditStore:     auditStore,
-		executor:       exec,
-		s3Client:       s3Client,
-		logger:         logger,
-		mux:            http.NewServeMux(),
-	}
-	for _, opt := range opts {
-		opt(h)
+		cfg:             cfg,
+		executionStore:  execStore,
+		sessionStore:    sessionStore,
+		breakglassStore: breakglassStore,
+		auditStore:      auditStore,
+		executor:        exec,
+		s3Client:        s3Client,
+		logger:          logger,
+		mux:             http.NewServeMux(),
 	}
 	h.registerRoutes()
 	return h
 }
 
-// HandlerOption configures optional Handler dependencies.
-type HandlerOption func(*Handler)
-
-// WithSessionStore enables the identity bridge — resolves ECS task ARN to SRE
-// identity via DynamoDB session lookup. Required when boundary containers call
-// the per-VPC Lambda.
-func WithSessionStore(s store.SessionStore) HandlerOption {
-	return func(h *Handler) { h.sessionStore = s }
-}
-
 // resolveIdentityResult resolves attribution from the IAM authorizer caller ARN and emits bridge metrics once.
-// See docs/boundary/identity-bridge.md.
+// See docs/platform/identity-bridge.md.
 func (h *Handler) resolveIdentityResult(r *http.Request) (*IdentityResult, string) {
 	signerARN := authenticatedCallerARN(r)
 	if signerARN == "" {
@@ -153,6 +145,16 @@ func (h *Handler) registerRoutes() {
 	// TA metadata
 	h.mux.HandleFunc("GET "+PathTrustedActions+"/{action}", h.handleDescribeActionRoute)
 	h.mux.HandleFunc("GET "+PathTrustedActions, h.handleListActions)
+
+	// Break-glass (register scopes before /{scope} patterns if extended)
+	h.mux.HandleFunc("GET "+PathBreakglassProfiles, h.handleListBreakglassProfiles)
+	h.mux.HandleFunc("GET "+PathBreakglassProfiles+"/{name}", h.handleDescribeBreakglassProfile)
+	h.mux.HandleFunc("POST "+PathBreakglassRequests, h.handleCreateBreakglassRequest)
+	h.mux.HandleFunc("GET "+PathBreakglassRequests+"/{id}", h.handleGetBreakglassRequest)
+	h.mux.HandleFunc("GET "+PathBreakglassRequests, h.handleListBreakglassRequests)
+	h.mux.HandleFunc("POST "+PathBreakglassRequests+"/{id}/activate", h.handleActivateBreakglassRequest)
+	h.mux.HandleFunc("POST "+PathApprove+"{id}", h.handleApproveBreakglassOrExecution)
+	h.mux.HandleFunc("POST "+PathReject+"{id}", h.handleRejectBreakglassOrExecution)
 }
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -359,13 +361,27 @@ func (h *Handler) handleDescribeAction(w http.ResponseWriter, _ *http.Request, a
 	writeJSON(w, http.StatusOK, action.Metadata())
 }
 
-func (h *Handler) handleListActions(w http.ResponseWriter, _ *http.Request) {
+func (h *Handler) handleListActions(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	scopeFilter := strings.TrimSpace(q.Get("scope"))
+	typeFilter := strings.TrimSpace(q.Get("type"))
+	if typeFilter == breakglass.TypeElevated {
+		writeError(w, http.StatusBadRequest, "invalid_query", "elevated is not a trusted-action type")
+		return
+	}
 	allActions := actions.List()
 	metas := make([]interface{}, 0, len(allActions))
 	for _, a := range allActions {
-		metas = append(metas, a.Metadata())
+		meta := a.Metadata()
+		if !catalog.MatchCredentialScope(meta.Scope, scopeFilter) {
+			continue
+		}
+		if !catalog.MatchPrivilegeType(meta.Type, typeFilter) {
+			continue
+		}
+		metas = append(metas, meta)
 	}
-	writeJSON(w, http.StatusOK, map[string]interface{}{"items": metas})
+	writeJSON(w, http.StatusOK, map[string]interface{}{"items": metas, "count": len(metas)})
 }
 
 func (h *Handler) handleAudit(w http.ResponseWriter, r *http.Request) {
@@ -475,6 +491,7 @@ type auditOpts struct {
 	dryRun                         bool
 	operator, signerARN, sessionID string
 	identityResolved               bool
+	auditPath                      string
 }
 
 type AuditOption func(*auditOpts)
@@ -500,6 +517,10 @@ func withResolvedIdentity(operator, signerARN, sessionID string) AuditOption {
 	}
 }
 
+func withAuditPath(path string) AuditOption {
+	return func(o *auditOpts) { o.auditPath = path }
+}
+
 // recordAudit persists an audit entry for the request. Identity is resolved
 // via the identity bridge (task UUID → sessions table for boundary callers,
 // direct ARN extraction for laptop callers). Both the resolved operator and
@@ -519,11 +540,15 @@ func (h *Handler) recordAudit(r *http.Request, statusCode int, action, execution
 	} else {
 		operator, signerARN, sessionID = h.resolveIdentity(r)
 	}
+	auditPath := r.URL.Path
+	if o.auditPath != "" {
+		auditPath = o.auditPath
+	}
 	entry := &store.AuditEntry{
 		AccountID:     accountID,
 		Timestamp:     time.Now().Format(time.RFC3339Nano),
 		Method:        r.Method,
-		Path:          r.URL.Path,
+		Path:          auditPath,
 		StatusCode:    statusCode,
 		Operator:      operator,
 		SignerARN:     signerARN,

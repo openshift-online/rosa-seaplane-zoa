@@ -330,8 +330,8 @@ func TestGetResourceMetadata(t *testing.T) {
 		if meta.Name != "get_resource" {
 			t.Errorf("expected name 'get_resource', got %q", meta.Name)
 		}
-		if meta.Scope != "kube-api" {
-			t.Errorf("expected scope 'kube-api', got %q", meta.Scope)
+		if meta.Scope != ScopeKube {
+			t.Errorf("expected scope 'kube', got %q", meta.Scope)
 		}
 		if meta.Type != "read" {
 			t.Errorf("expected type 'read', got %q", meta.Type)

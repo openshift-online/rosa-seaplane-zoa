@@ -126,6 +126,14 @@ type Config struct {
 
 	// DeploymentName labels deployment-scoped Access EMF (health, targets, session list/history).
 	DeploymentName string
+
+	// BreakglassTable is the DynamoDB table for break-glass grant requests (all modes).
+	BreakglassTable string
+
+	// Breakglass AWS role ARNs (API Lambda AssumeRole only).
+	BreakglassAWSReadRoleARN     string
+	BreakglassAWSWriteRoleARN    string
+	BreakglassAWSElevatedRoleARN string
 }
 
 func Load() (*Config, error) {
@@ -168,6 +176,10 @@ func Load() (*Config, error) {
 		SessionStaleCreatingSeconds:    getEnvInt("SESSION_STALE_CREATING_SECONDS", 900),
 		SessionMaxDurationHours:        getEnvInt("SESSION_MAX_DURATION_HOURS", 4),
 		DeploymentName:                 getEnv("DEPLOYMENT_NAME", ""),
+		BreakglassTable:                getEnv("BREAKGLASS_TABLE", ""),
+		BreakglassAWSReadRoleARN:       getEnv("BREAKGLASS_AWS_READ_ROLE_ARN", ""),
+		BreakglassAWSWriteRoleARN:      getEnv("BREAKGLASS_AWS_WRITE_ROLE_ARN", ""),
+		BreakglassAWSElevatedRoleARN:   getEnv("BREAKGLASS_AWS_ELEVATED_ROLE_ARN", ""),
 	}
 
 	validModes := map[string]bool{"api": true, "worker": true, "access": true}
@@ -195,12 +207,21 @@ func Load() (*Config, error) {
 		if cfg.BoundaryECSExecCommand == "" {
 			return nil, fmt.Errorf("ZOA_ECS_EXEC_COMMAND is required in access mode")
 		}
+		if cfg.BreakglassTable == "" {
+			return nil, fmt.Errorf("BREAKGLASS_TABLE is required in access mode")
+		}
 		return cfg, nil
 	}
 
 	// Common validation for api and worker modes.
 	if cfg.ExecutionsTable == "" {
 		return nil, fmt.Errorf("EXECUTION_TABLE is required")
+	}
+	if cfg.BreakglassTable == "" {
+		return nil, fmt.Errorf("BREAKGLASS_TABLE is required")
+	}
+	if cfg.SessionsTable == "" {
+		return nil, fmt.Errorf("SESSIONS_TABLE is required")
 	}
 	if cfg.ArtifactBucket == "" {
 		return nil, fmt.Errorf("ARTIFACT_BUCKET is required")

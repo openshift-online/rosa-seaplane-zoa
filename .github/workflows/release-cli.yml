@@ -70,7 +70,7 @@ jobs:
           cat > /tmp/install-notes.md <<'NOTES'
           ## Install
 
-          See [CLI Reference — Install](<REPO>/blob/<TAG>/docs/cli-reference.md#install)
+          See [CLI Reference — Install](<REPO>/blob/<TAG>/docs/reference/cli-reference.md#install)
           for download and checksum-verification instructions. Binaries and
           `SHA256SUMS` are attached below.
           NOTES

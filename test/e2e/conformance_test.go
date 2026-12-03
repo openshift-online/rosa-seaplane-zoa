@@ -58,6 +58,7 @@ var _ = Describe("e2e conformance", func() {
 		})
 	}
 
+	// CLEANUP(scope-wire-format): after image bump, correlate smokes with catalog.ScopeKube/ScopeAWS only.
 	It("smoke tests cover both kube-api and aws-api scopes", func() {
 		testDir := "."
 		if _, err := os.Stat("test/e2e"); err == nil {
@@ -87,10 +88,10 @@ var _ = Describe("e2e conformance", func() {
 			}
 			for ta, scope := range taScope {
 				if strings.Contains(content, ta) {
-					if scope == "kube-api" {
+					if credentialScopeFamily(scope) == "kube" {
 						hasKubeAPISmoke = true
 					}
-					if scope == "aws-api" {
+					if credentialScopeFamily(scope) == "aws" {
 						hasAWSAPISmoke = true
 					}
 				}

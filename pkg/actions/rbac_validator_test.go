@@ -144,7 +144,7 @@ func TestAllRegisteredActions_RBACCompliance(t *testing.T) {
 
 // TestAllRegisteredActions_TimeoutCompliance ensures no sync TA has a TimeoutSeconds
 // that exceeds the Lambda execution deadline ceiling. Async TAs run in K8s Jobs and
-// may exceed the Lambda ceiling — see docs/architecture/timeout-tuning.md.
+// may exceed the Lambda ceiling — see docs/trusted-actions/timeout-tuning.md.
 func TestAllRegisteredActions_TimeoutCompliance(t *testing.T) {
 	ceiling := getTestEnvInt("EXECUTION_DEADLINE_SECONDS", 295)
 
@@ -156,7 +156,7 @@ func TestAllRegisteredActions_TimeoutCompliance(t *testing.T) {
 		if meta.TimeoutSeconds > ceiling {
 			t.Errorf("TA %q has TimeoutSeconds=%d which exceeds execution deadline ceiling (%ds). "+
 				"Either reduce TA timeout, increase Lambda timeout in Terraform (lambda_worker_timeout), "+
-				"and set EXECUTION_DEADLINE_SECONDS env var accordingly. See docs/architecture/timeout-tuning.md",
+				"and set EXECUTION_DEADLINE_SECONDS env var accordingly. See docs/trusted-actions/timeout-tuning.md",
 				meta.Name, meta.TimeoutSeconds, ceiling)
 		}
 	}

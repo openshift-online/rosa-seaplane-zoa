@@ -63,41 +63,44 @@ type ExecCredentialVendor interface {
 
 // AccessHandler handles HTTP requests for the access Lambda mode.
 type AccessHandler struct {
-	cfg          *config.Config
-	sessionStore store.SessionStore
-	targetStore  store.TargetStore
-	auditStore   store.AuditStore
-	ecsClient    ECSAPI
-	ecsFactory   ECSClientFactory
-	execVendor   ExecCredentialVendor
-	logger       *slog.Logger
-	mux          *http.ServeMux
+	cfg             *config.Config
+	sessionStore    store.SessionStore
+	targetStore     store.TargetStore
+	breakglassStore store.BreakglassStore
+	auditStore      store.AuditStore
+	ecsClient       ECSAPI
+	ecsFactory      ECSClientFactory
+	execVendor      ExecCredentialVendor
+	logger          *slog.Logger
+	mux             *http.ServeMux
 }
 
 // AccessDeps holds the dependencies for creating an AccessHandler.
 type AccessDeps struct {
-	Cfg          *config.Config
-	SessionStore store.SessionStore
-	TargetStore  store.TargetStore
-	AuditStore   store.AuditStore
-	ECSClient    ECSAPI
-	ECSFactory   ECSClientFactory
-	ExecVendor   ExecCredentialVendor
-	Logger       *slog.Logger
+	Cfg             *config.Config
+	SessionStore    store.SessionStore
+	TargetStore     store.TargetStore
+	BreakglassStore store.BreakglassStore
+	AuditStore      store.AuditStore
+	ECSClient       ECSAPI
+	ECSFactory      ECSClientFactory
+	ExecVendor      ExecCredentialVendor
+	Logger          *slog.Logger
 }
 
 // NewAccessHandler creates a new AccessHandler and registers its routes.
 func NewAccessHandler(deps AccessDeps) *AccessHandler {
 	h := &AccessHandler{
-		cfg:          deps.Cfg,
-		sessionStore: deps.SessionStore,
-		targetStore:  deps.TargetStore,
-		auditStore:   deps.AuditStore,
-		ecsClient:    deps.ECSClient,
-		ecsFactory:   deps.ECSFactory,
-		execVendor:   deps.ExecVendor,
-		logger:       deps.Logger,
-		mux:          http.NewServeMux(),
+		cfg:             deps.Cfg,
+		sessionStore:    deps.SessionStore,
+		targetStore:     deps.TargetStore,
+		breakglassStore: deps.BreakglassStore,
+		auditStore:      deps.AuditStore,
+		ecsClient:       deps.ECSClient,
+		ecsFactory:      deps.ECSFactory,
+		execVendor:      deps.ExecVendor,
+		logger:          deps.Logger,
+		mux:             http.NewServeMux(),
 	}
 	h.registerRoutes()
 	return h
@@ -127,8 +130,8 @@ func (h *AccessHandler) registerRoutes() {
 
 	h.mux.HandleFunc("GET "+PathTargets, h.handleTargetList)
 
-	h.mux.HandleFunc("POST "+PathApprove+"{id}", h.handleApproveStub)
-	h.mux.HandleFunc("POST "+PathReject+"{id}", h.handleRejectStub)
+	h.mux.HandleFunc("POST "+PathApprove+"{id}", h.handleApprove)
+	h.mux.HandleFunc("POST "+PathReject+"{id}", h.handleReject)
 }
 
 func (h *AccessHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -288,7 +291,8 @@ func (h *AccessHandler) handleSessionStart(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	h.recordAccessAudit(r, http.StatusOK, "session_start", sessionID, reasonValue, req.Target)
+	h.recordAccessAudit(r, http.StatusOK, "session_start", sessionID, reasonValue, req.Target,
+		withAccessAuditPath(sessionAuditPath("start")))
 
 	writeJSON(w, http.StatusOK, sessionStartResponse{
 		SessionID: sessionID,
@@ -389,10 +393,9 @@ func (h *AccessHandler) handleSessionList(w http.ResponseWriter, r *http.Request
 		filter.Target = &v
 	}
 
-	// scope=mine: `zoa session list` — caller's sessions only; no cross-operator listing.
-	if q.Get("scope") == "mine" {
+	if sessionListSelfService(q) {
 		if q.Get("operator") != "" {
-			writeError(w, http.StatusBadRequest, "invalid_query", "operator filter is not allowed with scope=mine")
+			writeError(w, http.StatusBadRequest, "invalid_query", "operator filter is not allowed with mine=true")
 			return
 		}
 		username, _, err := ExtractSREIdentity(operatorARN)
@@ -440,9 +443,10 @@ func (h *AccessHandler) handleSessionList(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	// Audit cross-operator queries (session history) but not self-service list (scope=mine).
-	if q.Get("scope") != "mine" {
-		h.recordAccessAudit(r, http.StatusOK, "session_history", "", "", q.Get("target"))
+	// Audit cross-operator queries (session history) but not self-service list (mine=true). CLEANUP(access-mine-param): scope=mine still counts via sessionSelfListQuery.
+	if !sessionListSelfService(q) {
+		h.recordAccessAudit(r, http.StatusOK, "session_history", "", "", q.Get("target"),
+			withAccessAuditPath(V0Prefix+"/sessions"))
 	}
 
 	writeJSON(w, http.StatusOK, map[string]interface{}{"items": sessions, "count": len(sessions)})
@@ -515,7 +519,8 @@ func (h *AccessHandler) handleSessionTerminate(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	h.recordAccessAudit(r, http.StatusOK, "session_terminate", sessionID, session.Reason, session.TargetCluster)
+	h.recordAccessAudit(r, http.StatusOK, "session_terminate", sessionID, session.Reason, session.TargetCluster,
+		withAccessAuditPath(sessionAuditPath("terminate")))
 
 	writeJSON(w, http.StatusOK, map[string]string{"status": "terminated", "session_id": sessionID})
 }
@@ -594,7 +599,8 @@ func (h *AccessHandler) handleSessionJoin(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	h.recordAccessAudit(r, http.StatusOK, "session_join", sessionID, session.Reason, session.TargetCluster)
+	h.recordAccessAudit(r, http.StatusOK, "session_join", sessionID, session.Reason, session.TargetCluster,
+		withAccessAuditPath(sessionAuditPath("join")))
 
 	writeJSON(w, http.StatusOK, sessionJoinResponse{
 		SessionID:       sessionID,
@@ -667,7 +673,8 @@ func (h *AccessHandler) handleSessionExecAttached(w http.ResponseWriter, r *http
 		return
 	}
 
-	h.recordAccessAudit(r, http.StatusOK, "session_exec_attached", sessionID, session.Reason, session.TargetCluster)
+	h.recordAccessAudit(r, http.StatusOK, "session_exec_attached", sessionID, session.Reason, session.TargetCluster,
+		withAccessAuditPath(sessionAuditPath("exec-attached")))
 
 	writeJSON(w, http.StatusOK, map[string]string{
 		"status":          "ok",
@@ -689,21 +696,23 @@ func (h *AccessHandler) handleTargetList(w http.ResponseWriter, r *http.Request)
 	writeJSON(w, http.StatusOK, map[string]interface{}{"items": targets, "count": len(targets)})
 }
 
-func (h *AccessHandler) handleApproveStub(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	h.recordAccessAudit(r, http.StatusNotImplemented, "approve", id, "", "")
-	writeError(w, http.StatusNotImplemented, "not_implemented", "approval workflow not yet enabled")
+type accessAuditOpts struct {
+	auditPath string
 }
 
-func (h *AccessHandler) handleRejectStub(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	h.recordAccessAudit(r, http.StatusNotImplemented, "reject", id, "", "")
-	writeError(w, http.StatusNotImplemented, "not_implemented", "approval workflow not yet enabled")
+type AccessAuditOption func(*accessAuditOpts)
+
+func withAccessAuditPath(path string) AccessAuditOption {
+	return func(o *accessAuditOpts) { o.auditPath = path }
 }
 
-func (h *AccessHandler) recordAccessAudit(r *http.Request, statusCode int, action, sessionID, reasonValue, targetCluster string) {
+func (h *AccessHandler) recordAccessAudit(r *http.Request, statusCode int, action, sessionID, reasonValue, targetCluster string, opts ...AccessAuditOption) {
 	if h.auditStore == nil {
 		return
+	}
+	var o accessAuditOpts
+	for _, opt := range opts {
+		opt(&o)
 	}
 	signerARN := authenticatedCallerARN(r)
 	operator := signerARN
@@ -721,11 +730,15 @@ func (h *AccessHandler) recordAccessAudit(r *http.Request, statusCode int, actio
 		operator = username
 	}
 	accountID := authenticatedAccountID(r)
+	auditPath := r.URL.Path
+	if o.auditPath != "" {
+		auditPath = o.auditPath
+	}
 	entry := &store.AuditEntry{
 		AccountID:     accountID,
 		Timestamp:     time.Now().Format(time.RFC3339Nano),
 		Method:        r.Method,
-		Path:          r.URL.Path,
+		Path:          auditPath,
 		StatusCode:    statusCode,
 		Operator:      operator,
 		SignerARN:     signerARN,

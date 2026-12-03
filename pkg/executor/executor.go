@@ -45,33 +45,47 @@ type SyncResult struct {
 }
 
 type Executor struct {
-	kubeClient      kubernetes.Interface
-	restConfig      *rest.Config
-	s3Client        S3API
-	stsClient       STSAssumeRoler
-	awsCfg          *aws.Config
-	artifactBucket  string
-	uploaderRoleARN string
-	awsReadRoleARN  string
-	awsWriteRoleARN string
-	kmsKeyARN       string
-	region          string
-	jobImage        string
-	targetType      string
-	logger          *slog.Logger
-	eksCircuit      *circuitBreaker
+	kubeClient               kubernetes.Interface
+	restConfig               *rest.Config
+	s3Client                 S3API
+	stsClient                STSAssumeRoler
+	awsCfg                   *aws.Config
+	artifactBucket           string
+	uploaderRoleARN          string
+	awsReadRoleARN           string
+	awsWriteRoleARN          string
+	breakglassAWSReadARN     string
+	breakglassAWSWriteARN    string
+	breakglassAWSElevatedARN string
+	kmsKeyARN                string
+	region                   string
+	jobImage                 string
+	targetType               string
+	logger                   *slog.Logger
+	eksCircuit               *circuitBreaker
 }
 
 type ExecutorConfig struct {
-	ArtifactBucket  string
-	UploaderRoleARN string
-	AWSReadRoleARN  string
-	AWSWriteRoleARN string
-	KMSKeyARN       string
-	Region          string
-	JobImage        string
-	TargetType      string
-	TargetCluster   string
+	ArtifactBucket           string
+	UploaderRoleARN          string
+	AWSReadRoleARN           string
+	AWSWriteRoleARN          string
+	BreakglassAWSReadARN     string
+	BreakglassAWSWriteARN    string
+	BreakglassAWSElevatedARN string
+	KMSKeyARN                string
+	Region                   string
+	JobImage                 string
+	TargetType               string
+	TargetCluster            string
+}
+
+// Kubernetes exposes the API client for scheduler orphan GC (break-glass kube sweep).
+func (e *Executor) Kubernetes() kubernetes.Interface {
+	if e == nil {
+		return nil
+	}
+	return e.kubeClient
 }
 
 func New(kubeClient kubernetes.Interface, restConfig *rest.Config, s3Client S3API, awsCfg *aws.Config, cfg ExecutorConfig, logger *slog.Logger) *Executor {
@@ -80,21 +94,24 @@ func New(kubeClient kubernetes.Interface, restConfig *rest.Config, s3Client S3AP
 		stsClient = sts.NewFromConfig(*awsCfg)
 	}
 	return &Executor{
-		kubeClient:      kubeClient,
-		restConfig:      restConfig,
-		s3Client:        s3Client,
-		stsClient:       stsClient,
-		awsCfg:          awsCfg,
-		artifactBucket:  cfg.ArtifactBucket,
-		uploaderRoleARN: cfg.UploaderRoleARN,
-		awsReadRoleARN:  cfg.AWSReadRoleARN,
-		awsWriteRoleARN: cfg.AWSWriteRoleARN,
-		kmsKeyARN:       cfg.KMSKeyARN,
-		region:          cfg.Region,
-		jobImage:        cfg.JobImage,
-		targetType:      cfg.TargetType,
-		logger:          logger,
-		eksCircuit:      newCircuitBreaker(cfg.TargetCluster),
+		kubeClient:               kubeClient,
+		restConfig:               restConfig,
+		s3Client:                 s3Client,
+		stsClient:                stsClient,
+		awsCfg:                   awsCfg,
+		artifactBucket:           cfg.ArtifactBucket,
+		uploaderRoleARN:          cfg.UploaderRoleARN,
+		awsReadRoleARN:           cfg.AWSReadRoleARN,
+		awsWriteRoleARN:          cfg.AWSWriteRoleARN,
+		breakglassAWSReadARN:     cfg.BreakglassAWSReadARN,
+		breakglassAWSWriteARN:    cfg.BreakglassAWSWriteARN,
+		breakglassAWSElevatedARN: cfg.BreakglassAWSElevatedARN,
+		kmsKeyARN:                cfg.KMSKeyARN,
+		region:                   cfg.Region,
+		jobImage:                 cfg.JobImage,
+		targetType:               cfg.TargetType,
+		logger:                   logger,
+		eksCircuit:               newCircuitBreaker(cfg.TargetCluster),
 	}
 }
 
@@ -171,7 +188,7 @@ func (e *Executor) ExecuteSync(ctx context.Context, executionID string, action a
 
 	var execParams *actions.ExecutionParams
 
-	if meta.Scope == "aws-api" {
+	if meta.Scope == "aws" {
 		var err error
 		execParams, err = e.buildAWSParams(ctx, executionID, params, meta, execLogger)
 		if err != nil {
@@ -235,7 +252,7 @@ func (e *Executor) ValidateAction(ctx context.Context, action actions.Action, pa
 	var execParams *actions.ExecutionParams
 	var err error
 
-	if meta.Scope == "aws-api" {
+	if meta.Scope == "aws" {
 		execParams, err = e.buildAWSParams(ctx, "pre-dispatch", params, meta, logger)
 		if err != nil {
 			return err
@@ -282,7 +299,7 @@ func (e *Executor) DispatchAsync(ctx context.Context, exec *store.Execution, act
 
 	// K8s RBAC only for kube-api TAs; AWS TAs get SA only (no Role/RoleBinding)
 	rbacForSA := meta.RBAC
-	if meta.Scope == "aws-api" {
+	if meta.Scope == "aws" {
 		rbacForSA = nil
 	}
 	if err := e.createResourcesIdempotent(ctx, exec.ID, saName, rbacForSA, exec.Params); err != nil {
@@ -292,11 +309,11 @@ func (e *Executor) DispatchAsync(ctx context.Context, exec *store.Execution, act
 
 	// Build STS credentials for the Job:
 	// - kube-api TAs: assume uploader role (S3 only), session policy restricts to execution prefix
-	// - aws-api TAs: assume aws-read/write role (AWS API + S3 upload in same role)
+	// - aws-api TAs: assume aws_read/write role (AWS API + S3 upload in same role)
 	var stsOut *sts.AssumeRoleOutput
 	var err error
 
-	if meta.Scope == "aws-api" {
+	if meta.Scope == "aws" {
 		roleARN := e.awsReadRoleARN
 		if meta.Type == "write" {
 			roleARN = e.awsWriteRoleARN
@@ -311,7 +328,7 @@ func (e *Executor) DispatchAsync(ctx context.Context, exec *store.Execution, act
 		// session policies act as an intersection with the role policy.
 		stsOut, err = e.stsClient.AssumeRole(ctx, &sts.AssumeRoleInput{
 			RoleArn:         aws.String(roleARN),
-			RoleSessionName: aws.String(fmt.Sprintf("zoa-%s", exec.ID[:8])),
+			RoleSessionName: aws.String(fmt.Sprintf("zoa-%s", exec.ID)),
 			DurationSeconds: aws.Int32(3600),
 		})
 	} else {
@@ -334,7 +351,7 @@ func (e *Executor) DispatchAsync(ctx context.Context, exec *store.Execution, act
 
 		stsOut, err = e.stsClient.AssumeRole(ctx, &sts.AssumeRoleInput{
 			RoleArn:         aws.String(e.uploaderRoleARN),
-			RoleSessionName: aws.String(fmt.Sprintf("zoa-%s", exec.ID[:8])),
+			RoleSessionName: aws.String(fmt.Sprintf("zoa-%s", exec.ID)),
 			DurationSeconds: aws.Int32(3600),
 			Policy:          aws.String(sessionPolicy),
 		})

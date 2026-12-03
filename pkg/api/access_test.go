@@ -175,12 +175,13 @@ func testAccessHandler(sessionStore store.SessionStore, targetStore store.Target
 	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	return NewAccessHandler(AccessDeps{
-		Cfg:          cfg,
-		SessionStore: sessionStore,
-		TargetStore:  targetStore,
-		AuditStore:   &mockAuditStore{},
-		ExecVendor:   &mockExecVendorAccess{},
-		Logger:       logger,
+		Cfg:             cfg,
+		SessionStore:    sessionStore,
+		TargetStore:     targetStore,
+		BreakglassStore: &mockBreakglassAccessStore{},
+		AuditStore:      &mockAuditStore{},
+		ExecVendor:      &mockExecVendorAccess{},
+		Logger:          logger,
 	})
 }
 
@@ -684,7 +685,7 @@ func TestAccessHandler_WhenSessionList_ItShouldReturnSessions(t *testing.T) {
 	}
 	h := testAccessHandler(sessions, &mockTargetStoreAccess{})
 
-	rr := doAccessRequest(h, "GET", "/api/v0/sessions?scope=mine", nil, accessHeaders())
+	rr := doAccessRequest(h, "GET", "/api/v0/sessions?mine=true", nil, accessHeaders())
 
 	if rr.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
@@ -701,30 +702,30 @@ func TestAccessHandler_WhenSessionList_ItShouldReturnSessions(t *testing.T) {
 func TestAccessHandler_WhenSessionListMineWithOperatorParam_ItShouldReturn400(t *testing.T) {
 	h := testAccessHandler(&mockSessionStoreAccess{}, &mockTargetStoreAccess{})
 
-	rr := doAccessRequest(h, "GET", "/api/v0/sessions?scope=mine&operator=other", nil, accessHeaders())
+	rr := doAccessRequest(h, "GET", "/api/v0/sessions?mine=true&operator=other", nil, accessHeaders())
 
 	if rr.Code != http.StatusBadRequest {
 		t.Errorf("expected 400, got %d: %s", rr.Code, rr.Body.String())
 	}
 }
 
-func TestAccessHandler_WhenApproveStub_ItShouldReturn501(t *testing.T) {
+func TestAccessHandler_WhenApproveUnknownID_ItShouldReturn404(t *testing.T) {
 	h := testAccessHandler(&mockSessionStoreAccess{}, &mockTargetStoreAccess{})
 
 	rr := doAccessRequest(h, "POST", "/api/v0/approve/req-123", nil, accessHeaders())
 
-	if rr.Code != http.StatusNotImplemented {
-		t.Errorf("expected 501, got %d: %s", rr.Code, rr.Body.String())
+	if rr.Code != http.StatusNotFound {
+		t.Errorf("expected 404, got %d: %s", rr.Code, rr.Body.String())
 	}
 }
 
-func TestAccessHandler_WhenRejectStub_ItShouldReturn501(t *testing.T) {
+func TestAccessHandler_WhenRejectUnknownID_ItShouldReturn404(t *testing.T) {
 	h := testAccessHandler(&mockSessionStoreAccess{}, &mockTargetStoreAccess{})
 
 	rr := doAccessRequest(h, "POST", "/api/v0/reject/req-123", nil, accessHeaders())
 
-	if rr.Code != http.StatusNotImplemented {
-		t.Errorf("expected 501, got %d: %s", rr.Code, rr.Body.String())
+	if rr.Code != http.StatusNotFound {
+		t.Errorf("expected 404, got %d: %s", rr.Code, rr.Body.String())
 	}
 }
 
@@ -785,7 +786,7 @@ func TestAccessHandler_WhenSessionListStatusFilter_ItShouldFilterByStatus(t *tes
 	}
 	h := testAccessHandler(sessions, &mockTargetStoreAccess{})
 
-	rr := doAccessRequest(h, "GET", "/api/v0/sessions?scope=mine&status=active", nil, accessHeaders())
+	rr := doAccessRequest(h, "GET", "/api/v0/sessions?mine=true&status=active", nil, accessHeaders())
 
 	if rr.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
@@ -848,7 +849,7 @@ func TestAccessHandler_WhenSessionListWithOperatorFilter_ItShouldFilterByOperato
 func TestAccessHandler_WhenSessionListMineInvalidIdentity_ItShouldReturn400(t *testing.T) {
 	h := testAccessHandler(&mockSessionStoreAccess{}, &mockTargetStoreAccess{})
 
-	rr := doAccessRequest(h, "GET", "/api/v0/sessions?scope=mine", nil, map[string]string{
+	rr := doAccessRequest(h, "GET", "/api/v0/sessions?mine=true", nil, map[string]string{
 		"__caller_arn": "not-a-valid-arn",
 	})
 

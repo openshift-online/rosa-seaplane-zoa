@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/openshift-online/rosa-seaplane-zoa/pkg/actions"
 	"github.com/openshift-online/rosa-seaplane-zoa/pkg/config"
 	"github.com/openshift-online/rosa-seaplane-zoa/pkg/executor"
 	"github.com/openshift-online/rosa-seaplane-zoa/pkg/store"
@@ -38,6 +39,32 @@ func TestHandleListActions_WhenCalled_ItShouldReturnAllRegistered(t *testing.T) 
 	}
 }
 
+func TestHandleListActions_WhenTargetTypeMC_ItShouldOmitRCOnlyActions(t *testing.T) {
+	actions.SetTargetType(actions.TargetTypeMC)
+	t.Cleanup(func() { actions.SetTargetType("") })
+
+	h := testHandler(&mockExecStore{})
+	rr := doRequest(h, "GET", "/api/v0/trusted-actions", nil, defaultHeaders())
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+
+	var resp struct {
+		Items []struct {
+			Name string `json:"name"`
+		} `json:"items"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&resp); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	for _, item := range resp.Items {
+		switch item.Name {
+		case "get_db_resource", "list_db_gvks":
+			t.Fatalf("expected %q omitted on mc endpoint, got in list", item.Name)
+		}
+	}
+}
+
 // --- handleDescribeAction ---
 
 func TestHandleDescribeAction_WhenActionExists_ItShouldReturnMetadata(t *testing.T) {
@@ -55,8 +82,8 @@ func TestHandleDescribeAction_WhenActionExists_ItShouldReturnMetadata(t *testing
 	if resp["name"] != "test-read" {
 		t.Errorf("expected name=test-read, got %v", resp["name"])
 	}
-	if resp["scope"] != "kube-api" {
-		t.Errorf("expected scope=kube-api, got %v", resp["scope"])
+	if resp["scope"] != "kube" {
+		t.Errorf("expected scope=kube, got %v", resp["scope"])
 	}
 }
 
@@ -222,7 +249,7 @@ func testHandlerWithAudit(execStore store.ExecutionStore, auditStore store.Audit
 		Region:          "us-east-1",
 		JobImage:        "test:latest",
 	}, logger)
-	return New(cfg, execStore, auditStore, exec, nil, logger)
+	return New(cfg, execStore, &mockSessionStore{}, &mockBreakglassServiceStore{}, auditStore, exec, nil, logger)
 }
 
 // --- Filter tests ---
@@ -263,7 +290,7 @@ func TestHandleListExecutions_WhenFiltersProvided_ItShouldPassFilterToStore(t *t
 	execStore := &filterCapturingExecStore{}
 	h := testHandler(execStore)
 
-	rr := doRequest(h, "GET", "/api/v0/trusted-actions/runs?status=failed&type=write&scope=kube-api&execution_mode=async&action=rollout_restart&since=1h&limit=10", nil, defaultHeaders())
+	rr := doRequest(h, "GET", "/api/v0/trusted-actions/runs?status=failed&type=write&scope=kube&execution_mode=async&action=rollout_restart&since=1h&limit=10", nil, defaultHeaders())
 
 	if rr.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
@@ -279,8 +306,8 @@ func TestHandleListExecutions_WhenFiltersProvided_ItShouldPassFilterToStore(t *t
 	if f.Type == nil || *f.Type != "write" {
 		t.Errorf("expected type=write, got %v", f.Type)
 	}
-	if f.Scope == nil || *f.Scope != "kube-api" {
-		t.Errorf("expected scope=kube-api, got %v", f.Scope)
+	if f.Scope == nil || *f.Scope != "kube" {
+		t.Errorf("expected scope=kube, got %v", f.Scope)
 	}
 	if f.ExecutionMode == nil || *f.ExecutionMode != "async" {
 		t.Errorf("expected execution_mode=async, got %v", f.ExecutionMode)

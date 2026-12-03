@@ -23,7 +23,7 @@ func TestCreateResponse_WhenSerialized_ItShouldIncludeAllCLIExpectedFields(t *te
 		Operator:        "test-operator",
 		Status:          "succeeded",
 		ExecutionMode:   "sync",
-		Scope:           "kube-api",
+		Scope:           "kube",
 		Type:            "read",
 		DryRun:          true,
 		Force:           true,
@@ -71,8 +71,8 @@ func TestCreateResponse_WhenSerialized_ItShouldIncludeAllCLIExpectedFields(t *te
 	if result["requested_action"] != "rollout_restart" {
 		t.Errorf("expected requested_action=%q, got %v", "rollout_restart", result["requested_action"])
 	}
-	if result["scope"] != "kube-api" {
-		t.Errorf("expected scope=%q, got %v", "kube-api", result["scope"])
+	if result["scope"] != "kube" {
+		t.Errorf("expected scope=%q, got %v", "kube", result["scope"])
 	}
 	if result["type"] != "read" {
 		t.Errorf("expected type=%q, got %v", "read", result["type"])

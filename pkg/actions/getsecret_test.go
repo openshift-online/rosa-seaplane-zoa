@@ -236,8 +236,8 @@ func TestGetSecret(t *testing.T) {
 		if meta.Name != "get_secret" {
 			t.Fatalf("expected name get_secret, got %s", meta.Name)
 		}
-		if meta.Scope != "kube-api" {
-			t.Fatalf("expected scope kube-api, got %s", meta.Scope)
+		if meta.Scope != ScopeKube {
+			t.Fatalf("expected scope kube, got %s", meta.Scope)
 		}
 		if meta.Type != "read" {
 			t.Fatalf("expected type read, got %s", meta.Type)

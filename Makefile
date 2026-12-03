@@ -34,7 +34,7 @@ $(GOLANGCI_LINT): $(TOOLS_DIR)/go.mod
 $(GINKGO): $(TOOLS_DIR)/go.mod
 	cd $(TOOLS_DIR); go build -tags=tools -o $(abspath $(TOOLS_BIN_DIR))/ginkgo github.com/onsi/ginkgo/v2/ginkgo
 
-VERSION     = 0.5.4
+VERSION     = 0.6.0
 VERSION_PKG = github.com/openshift-online/rosa-seaplane-zoa/internal/version
 VERSION_LDFLAGS = -X $(VERSION_PKG).Version=$(VERSION) -X $(VERSION_PKG).GitCommit=$(GIT_COMMIT) -X $(VERSION_PKG).BuildDate=$(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 LDFLAGS         = -ldflags "$(VERSION_LDFLAGS)"
@@ -179,7 +179,7 @@ test-e2e-zoa-smoke: build $(GINKGO)
 	$(call run_e2e_parallel,--timeout=8m --label-filter=smoke)
 
 # test-e2e-monitoring runs only the observability validation suite.
-# Requires RHOBS_API_URL (fails if unset). See docs/observability.md.
+# Requires RHOBS_API_URL (fails if unset). See docs/platform/observability.md.
 test-e2e-monitoring: $(GINKGO)
 	$(call run_e2e_monitoring,)
 

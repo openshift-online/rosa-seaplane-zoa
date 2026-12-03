@@ -24,7 +24,7 @@ func TestGetExecution_WhenTerminalStatus_ItShouldReturnNilError(t *testing.T) {
 				TargetCluster: "mc-useast1-1",
 				Status:        "succeeded",
 				ExecutionMode: "sync",
-				Scope:         "kube-api",
+				Scope:         "kube",
 				Type:          "read",
 				DurationMs:    &dur,
 			}, nil

@@ -47,7 +47,7 @@ func ExtractSREIdentity(operatorARN string) (username, role string, err error) {
 
 // BoundaryTaskRoleName is the IAM role name on boundary ECS tasks for this API target.
 // Same string Terraform uses for the ECS task role ({cluster_id}-zoa-boundary-task).
-// Used for attribution (bridge eligibility), not for authorization — see docs/boundary/identity-bridge.md.
+// Used for attribution (bridge eligibility), not for authorization — see docs/platform/identity-bridge.md.
 func BoundaryTaskRoleName(targetCluster string) string {
 	if targetCluster == "" {
 		return ""
@@ -75,7 +75,7 @@ type IdentityResult struct {
 
 // ResolveIdentity sets operator and session_id for API audit and executions (attribution only).
 //
-// Design: docs/boundary/identity-bridge.md
+// Design: docs/platform/identity-bridge.md
 //
 // Identity input is always the SigV4-authenticated IAM userArn from the Lambda authorizer, never a client header.
 //

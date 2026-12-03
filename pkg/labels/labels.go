@@ -6,6 +6,7 @@ import "os"
 
 const (
 	KeyExecutionID = "zoa.openshift.io/execution-id"
+	KeyRequestID   = "zoa.openshift.io/request-id"
 	KeyAction      = "zoa.openshift.io/action"
 	KeyTarget      = "zoa.openshift.io/target"
 	KeyComponent   = "zoa.openshift.io/component"
@@ -38,4 +39,9 @@ func MustGatherPodSelector() string {
 // ZOAManagedSelector matches ZOA-created Jobs and related resources.
 func ZOAManagedSelector() string {
 	return KeyManagedBy + "=" + ValueManagedByZOA
+}
+
+// BreakglassResourceSelector matches break-glass kube RBAC objects (request-id label, not TA execution-id).
+func BreakglassResourceSelector() string {
+	return ZOAManagedSelector() + "," + KeyRequestID
 }

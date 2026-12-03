@@ -106,6 +106,29 @@ setup() {
   [[ "${output}" == *"Inactivity termination"* ]]
 }
 
+@test "install_breakglass_profiles_catalog renders markdown via zoa breakglass profiles --offline" {
+  if [[ ! -x "${ZOA_BIN}" ]]; then
+    skip "build zoa first: make build"
+  fi
+
+  run env \
+    ZOA_BOUNDARY_BANNER_PATH="${BANNER}" \
+    ZOA_BOUNDARY_BANNER="${BANNER}" \
+    HOME="/tmp/zoa-bats-bg-catalog" \
+    ZOA_TARGET_TYPE="rc" \
+    PATH="$(dirname "${ZOA_BIN}"):${PATH}" \
+    bash -c '
+      rm -rf "${HOME}/.claude"
+      source "$1"
+      install_breakglass_profiles_catalog
+      head -n 3 "$(zoa_breakglass_profiles_catalog_path)"
+    ' bash "${ENTRYPOINT}"
+
+  [ "${status}" -eq 0 ]
+  [[ "${output}" == *"break-glass"* ]]
+  [[ "${output}" == *"Target type"* ]]
+}
+
 @test "install_actions_catalog renders markdown via zoa actions --offline" {
   if [[ ! -x "${ZOA_BIN}" ]]; then
     skip "build zoa first: make build"
@@ -212,6 +235,7 @@ setup() {
       main :
       test -f "$(zoa_session_md_path)"
       test -f "$(zoa_actions_catalog_path)"
+      test -f "$(zoa_breakglass_profiles_catalog_path)"
       printf "files-ok"
     ' bash "${ENTRYPOINT}" "${ZOA_BIN}" "${STUB_BIN}"
 

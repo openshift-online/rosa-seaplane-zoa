@@ -65,6 +65,7 @@ zoa_boundary_print_motd() {
   echo "    ~/.claude/CLAUDE.md       — ROSA Seaplane architecture, boundary rules, RC vs MC, identity bridge, TA workflow"
   echo "    ~/.claude/ZOA_SESSION.md  — this session (deployment, target, target type)"
   echo "    ~/.claude/ZOA_ACTIONS.md  — offline TA catalog (live API: zoa actions)"
+  echo "    ~/.claude/ZOA_BREAKGLASS_PROFILES.md — offline break-glass profiles (last resort; see CLAUDE.md)"
   echo "    Claude Code: plain 'claude' = new chat; 'claude --resume' = pick a prior chat (or --continue for latest)"
   echo ""
 }
@@ -382,9 +383,10 @@ zoa_boundary_print_container_startup_banner() {
   echo ""
 
   echo "=== Boundary ready for connections ==="
-  echo "Docs: CLAUDE.md, ZOA_SESSION.md, ZOA_ACTIONS.md under /home/sre/.claude/"
+  echo "Docs: CLAUDE.md, ZOA_SESSION.md, ZOA_ACTIONS.md, ZOA_BREAKGLASS_PROFILES.md under /home/sre/.claude/"
   echo "Execute TAs:   zoa run <action> ... --reason ROSAENG-1234"
   echo "List actions:  zoa actions  |  zoa catalog --offline  |  zoa describe <action>"
+  echo "List profiles: zoa breakglass profiles  |  zoa breakglass profiles --offline  |  zoa breakglass describe <profile>"
   echo ""
   echo "Boundary is ready. Waiting for ECS Exec connections..."
   echo "Container will stay running until the task is terminated."

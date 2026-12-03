@@ -14,4 +14,11 @@ const (
 	AuditActionRunGet    = "run_get"
 	AuditActionRunOutput = "run_output"
 	AuditActionRunLogs   = "run_logs"
+
+	AuditActionBreakglassProfiles = "breakglass_profiles"
+	AuditActionBreakglassRequest  = "breakglass_request"
+	AuditActionBreakglassActivate = "breakglass_activate"
+	AuditActionBreakglassApprove  = "breakglass_approve"
+	AuditActionBreakglassReject   = "breakglass_reject"
+	AuditActionBreakglassHistory  = "breakglass_history"
 )

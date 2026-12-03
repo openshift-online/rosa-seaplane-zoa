@@ -26,6 +26,7 @@ import (
 	"github.com/openshift-online/rosa-seaplane-zoa/pkg/api"
 	"github.com/openshift-online/rosa-seaplane-zoa/pkg/awsecs"
 	"github.com/openshift-online/rosa-seaplane-zoa/pkg/boundaryexec"
+	"github.com/openshift-online/rosa-seaplane-zoa/pkg/breakglass"
 	"github.com/openshift-online/rosa-seaplane-zoa/pkg/config"
 	"github.com/openshift-online/rosa-seaplane-zoa/pkg/execcreds"
 	"github.com/openshift-online/rosa-seaplane-zoa/pkg/executor"
@@ -49,6 +50,7 @@ func main() {
 	}
 
 	actions.SetTargetType(cfg.TargetType)
+	breakglass.SetTargetType(cfg.TargetType)
 
 	logger = logger.With("target", cfg.TargetCluster, "target_type", cfg.TargetType, "region", cfg.Region)
 	logger.Info("starting zoa-lambda",
@@ -75,6 +77,7 @@ func main() {
 		sessionStore := store.NewSessionStore(dynamoClient, cfg.SessionsTable, cfg.DynamoDBTTLDays)
 		targetStore := store.NewTargetStore(ssmClient, cfg.TargetsSSMPrefix)
 		auditStore := store.NewAuditStore(dynamoClient, cfg.AuditTable, cfg.DynamoDBTTLDays)
+		breakglassStore := store.NewBreakglassStore(dynamoClient, cfg.BreakglassTable, cfg.DynamoDBTTLDays)
 
 		caller, err := sts.NewFromConfig(awsCfg).GetCallerIdentity(initCtx, &sts.GetCallerIdentityInput{})
 		if err != nil {
@@ -88,14 +91,15 @@ func main() {
 		ecsFactory := accesscross.NewECSFactory(awsCfg, homeAccountID, ecsClient)
 
 		accessHandler := api.NewAccessHandler(api.AccessDeps{
-			Cfg:          cfg,
-			SessionStore: sessionStore,
-			TargetStore:  targetStore,
-			AuditStore:   auditStore,
-			ECSClient:    ecsClient,
-			ECSFactory:   ecsFactory,
-			ExecVendor:   execVendor,
-			Logger:       logger,
+			Cfg:             cfg,
+			SessionStore:    sessionStore,
+			TargetStore:     targetStore,
+			BreakglassStore: breakglassStore,
+			AuditStore:      auditStore,
+			ECSClient:       ecsClient,
+			ECSFactory:      ecsFactory,
+			ExecVendor:      execVendor,
+			Logger:          logger,
 		})
 
 		streamingHandler := lambdahttp.NewStreamingHandler(accessHandler)
@@ -128,6 +132,8 @@ func main() {
 	dynamoClient := dynamodb.NewFromConfig(dataStoreCfg)
 	s3Client := s3.NewFromConfig(dataStoreCfg)
 	execStore := store.NewExecutionStore(dynamoClient, cfg.ExecutionsTable, cfg.DynamoDBTTLDays)
+	sessionStore := store.NewSessionStore(dynamoClient, cfg.SessionsTable, cfg.DynamoDBTTLDays)
+	breakglassStore := store.NewBreakglassStore(dynamoClient, cfg.BreakglassTable, cfg.DynamoDBTTLDays)
 
 	var restCfg *rest.Config
 	var kubeClient kubernetes.Interface
@@ -158,15 +164,18 @@ func main() {
 	}
 
 	exec := executor.New(kubeClient, restCfg, s3Client, &awsCfg, executor.ExecutorConfig{
-		ArtifactBucket:  cfg.ArtifactBucket,
-		UploaderRoleARN: cfg.UploaderRoleARN,
-		AWSReadRoleARN:  cfg.AWSReadRoleARN,
-		AWSWriteRoleARN: cfg.AWSWriteRoleARN,
-		KMSKeyARN:       cfg.KMSKeyARN,
-		Region:          cfg.Region,
-		JobImage:        cfg.JobImage,
-		TargetType:      cfg.TargetType,
-		TargetCluster:   cfg.TargetCluster,
+		ArtifactBucket:           cfg.ArtifactBucket,
+		UploaderRoleARN:          cfg.UploaderRoleARN,
+		AWSReadRoleARN:           cfg.AWSReadRoleARN,
+		AWSWriteRoleARN:          cfg.AWSWriteRoleARN,
+		BreakglassAWSReadARN:     cfg.BreakglassAWSReadRoleARN,
+		BreakglassAWSWriteARN:    cfg.BreakglassAWSWriteRoleARN,
+		BreakglassAWSElevatedARN: cfg.BreakglassAWSElevatedRoleARN,
+		KMSKeyARN:                cfg.KMSKeyARN,
+		Region:                   cfg.Region,
+		JobImage:                 cfg.JobImage,
+		TargetType:               cfg.TargetType,
+		TargetCluster:            cfg.TargetCluster,
 	}, logger)
 
 	switch cfg.HandlerMode {
@@ -176,13 +185,7 @@ func main() {
 		// and returns a streaming response (up to 200MB).
 		auditStore := store.NewAuditStore(dynamoClient, cfg.AuditTable, cfg.DynamoDBTTLDays)
 
-		var apiOpts []api.HandlerOption
-		if cfg.SessionsTable != "" {
-			sessionStore := store.NewSessionStore(dynamoClient, cfg.SessionsTable, cfg.DynamoDBTTLDays)
-			apiOpts = append(apiOpts, api.WithSessionStore(sessionStore))
-			logger.Info("identity bridge enabled", "sessionsTable", cfg.SessionsTable)
-		}
-		apiHandler := api.New(cfg, execStore, auditStore, exec, s3Client, logger, apiOpts...)
+		apiHandler := api.New(cfg, execStore, sessionStore, breakglassStore, auditStore, exec, s3Client, logger)
 		streamingHandler := lambdahttp.NewStreamingHandler(apiHandler)
 
 		logger.Info("API mode: native Lambda Function URL streaming handler")
@@ -192,28 +195,20 @@ func main() {
 		// Worker mode: native Lambda handler. Receives EventBridge schedules
 		// and self-invocation events (no HTTP involved).
 		lambdaClient := awslambda.NewFromConfig(awsCfg)
-		reconciler := scheduler.NewReconciler(execStore, kubeClient, lambdaClient, exec, cfg, logger)
+		reconciler := scheduler.NewReconciler(execStore, breakglassStore, kubeClient, lambdaClient, exec, cfg, logger)
 
-		// Reaper: terminates expired boundary sessions. Only initialized when
-		// SESSIONS_TABLE is set (boundary is enabled for this deployment).
-		var reaper *scheduler.Reaper
-		if cfg.SessionsTable != "" {
-			sessionStore := store.NewSessionStore(dynamoClient, cfg.SessionsTable, cfg.DynamoDBTTLDays)
-			ecsClient := awsecs.New(awsCfg)
-			idleTimeout := time.Duration(cfg.SessionIdleTimeoutSeconds) * time.Second
-			staleCreating := time.Duration(cfg.SessionStaleCreatingSeconds) * time.Second
-			activity := boundaryexec.NewActivityChecker(awsCfg)
-			reaper = scheduler.NewReaper(
-				sessionStore,
-				awsecs.NewReaperAdapter(ecsClient),
-				logger,
-				cfg.TargetCluster,
-				scheduler.WithExecActivity(activity, idleTimeout),
-				scheduler.WithStaleCreatingTimeout(staleCreating),
-			)
-			logger.Info("reaper enabled", "sessionsTable", cfg.SessionsTable,
-				"sessionIdleTimeout", idleTimeout, "sessionStaleCreating", staleCreating)
-		}
+		ecsClient := awsecs.New(awsCfg)
+		idleTimeout := time.Duration(cfg.SessionIdleTimeoutSeconds) * time.Second
+		staleCreating := time.Duration(cfg.SessionStaleCreatingSeconds) * time.Second
+		activity := boundaryexec.NewActivityChecker(awsCfg)
+		reaper := scheduler.NewReaper(
+			sessionStore,
+			awsecs.NewReaperAdapter(ecsClient),
+			logger,
+			cfg.TargetCluster,
+			scheduler.WithExecActivity(activity, idleTimeout),
+			scheduler.WithStaleCreatingTimeout(staleCreating),
+		)
 
 		h := handler.New(handler.Deps{
 			Cfg:        cfg,

@@ -111,8 +111,8 @@ func TestMustGatherMetadata(t *testing.T) {
 		if meta.TimeoutSeconds != mustGatherTimeout {
 			t.Errorf("expected timeout %d, got %d", mustGatherTimeout, meta.TimeoutSeconds)
 		}
-		if meta.Scope != "kube-api" {
-			t.Errorf("expected scope 'kube-api', got %q", meta.Scope)
+		if meta.Scope != ScopeKube {
+			t.Errorf("expected scope 'kube', got %q", meta.Scope)
 		}
 		if meta.Type != "read" {
 			t.Errorf("expected type 'read', got %q", meta.Type)
