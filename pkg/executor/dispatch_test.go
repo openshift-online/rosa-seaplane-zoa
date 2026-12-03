@@ -359,7 +359,7 @@ func TestDispatchAsync_WhenKubeAPIScope_ItShouldIncludeKMSInSessionPolicy(t *tes
 	stsCall := mockSTS.calls[0]
 
 	if stsCall.Policy == nil {
-		t.Fatal("kube-api TA should have a session policy")
+		t.Fatal("kube-scoped TA should have a session policy")
 	}
 	if !contains(*stsCall.Policy, "kms:GenerateDataKey") {
 		t.Errorf("session policy should include kms:GenerateDataKey, got: %s", *stsCall.Policy)
@@ -390,7 +390,7 @@ func TestDispatchAsync_WhenAWSAPIScope_ItShouldNotIncludeSessionPolicy(t *testin
 	e.awsReadRoleARN = "arn:aws:iam::123456789012:role/zoa-aws-read"
 
 	exec := &store.Execution{
-		ID:            "aws-api-1234-5678-9012-345678901234",
+		ID:            "aws-1234-5678-9012-345678901234",
 		Action:        "describe_vpc_endpoint",
 		TargetCluster: "test-cluster",
 		Params:        map[string]string{"name": "vpce-123"},
@@ -411,9 +411,9 @@ func TestDispatchAsync_WhenAWSAPIScope_ItShouldNotIncludeSessionPolicy(t *testin
 	}
 	stsCall := mockSTS.calls[0]
 
-	// aws-api TAs must NOT have a session policy (it would strip AWS API permissions)
+	// aws-scoped TAs must NOT have a session policy (it would strip AWS API permissions)
 	if stsCall.Policy != nil {
-		t.Errorf("aws-api TA should NOT have session policy, but got: %s", *stsCall.Policy)
+		t.Errorf("aws-scoped TA should NOT have session policy, but got: %s", *stsCall.Policy)
 	}
 
 	// Should use the aws_read role, not the uploader role
@@ -465,7 +465,7 @@ func TestDispatchAsync_WhenAWSAPIWriteScope_ItShouldUseWriteRole(t *testing.T) {
 		t.Errorf("expected aws_write role for write TAs, got %s", *stsCall.RoleArn)
 	}
 	if stsCall.Policy != nil {
-		t.Errorf("aws-api write TA should NOT have session policy")
+		t.Errorf("aws-scoped write TA should NOT have session policy")
 	}
 }
 
@@ -519,14 +519,14 @@ func TestDispatchAsync_WhenAWSAPIScope_ItShouldSkipKubeRBAC(t *testing.T) {
 		t.Fatalf("SA should exist: %v", err)
 	}
 
-	// Roles should NOT be created for aws-api TAs
+	// Roles should NOT be created for aws-scoped TAs
 	roles, _ := client.RbacV1().Roles(jobNamespace).List(ctx, metav1.ListOptions{})
 	if len(roles.Items) > 0 {
-		t.Errorf("aws-api TAs should not create K8s RBAC roles, found %d", len(roles.Items))
+		t.Errorf("aws-scoped TAs should not create K8s RBAC roles, found %d", len(roles.Items))
 	}
 	clusterRoles, _ := client.RbacV1().ClusterRoles().List(ctx, metav1.ListOptions{})
 	if len(clusterRoles.Items) > 0 {
-		t.Errorf("aws-api TAs should not create K8s ClusterRoles, found %d", len(clusterRoles.Items))
+		t.Errorf("aws-scoped TAs should not create K8s ClusterRoles, found %d", len(clusterRoles.Items))
 	}
 }
 

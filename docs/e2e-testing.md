@@ -50,7 +50,7 @@ and again as part of the full functional suite.
 
 See [Access boundary sessions](#access-boundary-sessions-zoa-access-e2e).
 
-**Full functional** (beyond the smoke subset): every registered Trusted Action, both scopes (`kube-api`/`aws-api`),
+**Full functional** (beyond the smoke subset): every registered Trusted Action, both scopes (`kube`/`aws`),
 read+write+dry-run, sync+async, RC and MC, real (non-dry-run) `delete_pod`/`rollout_restart`
 against `kube-system/coredns`, cooldown enforcement, all CLI commands (`get`, `runs`, `audit`,
 `output`, `logs`, `download`), generic param validation, e2e conformance checks.

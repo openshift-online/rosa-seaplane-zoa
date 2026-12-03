@@ -234,7 +234,7 @@ if requires_api; then
   run_cmd "Runs — async only" $ZOA runs --execution-mode async --since 1h
   run_cmd "Runs — dry-run only" $ZOA runs --dry-run --since 1h
   run_cmd "Runs — by action name" $ZOA runs --action get_resource --since 1h --limit 5
-  run_cmd "Runs — by scope (aws-api)" $ZOA runs --scope aws-api --since 1h
+  run_cmd "Runs — by scope (aws)" $ZOA runs --scope aws --since 1h
   run_cmd "Runs — JSON with jq (slow runs >5s)" \
     bash -c "$ZOA runs -o json --since 1h | jq '[.items[] | select(.duration_ms > 5000) | {id, action, duration_ms, execution_mode}]'"
 fi

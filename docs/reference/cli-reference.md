@@ -501,7 +501,7 @@ Trusted Actions declare **parameters** in code (see `zoa describe <action>`). On
 
 #### Shared parameter flags (kubectl-style)
 
-Common kube-api parameters have **dedicated flags** with short forms — same muscle memory as `kubectl`:
+Common **kube-scoped** TA parameters have **dedicated flags** with short forms — same muscle memory as `kubectl`:
 
 | API param        | CLI                                      |
 | ---------------- | ---------------------------------------- |

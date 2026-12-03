@@ -49,7 +49,7 @@ type myAction struct{}
 func (a *myAction) Metadata() actions.ActionMetadata {
     return actions.ActionMetadata{
         Name:        "my_action",
-        Scope:       "kube-api",   // or "aws-api"
+        Scope:       actions.ScopeKube, // or actions.ScopeAWS
         Type:        "read",       // or "write"
         Description: "Does something useful",
         Parameters: []actions.ParameterDef{
@@ -128,8 +128,8 @@ func TestMyAction(t *testing.T) {
 
 | Scope      | Client Available                            | Use Case             |
 | ---------- | ------------------------------------------- | -------------------- |
-| `kube-api` | `params.KubeClient`, `params.DynamicClient` | Kubernetes resources |
-| `aws-api`  | `params.AWSConfig`                          | AWS SDK calls        |
+| `kube` | `params.KubeClient`, `params.DynamicClient` | Kubernetes resources |
+| `aws`  | `params.AWSConfig`                          | AWS SDK calls        |
 
 ## Safety Guidelines
 
@@ -157,7 +157,7 @@ The conformance test suite (`pkg/actions/conformance_test.go`) runs on every PR 
 
 - Required metadata (name, scope, type, mode, description, timeout)
 - Snake_case naming
-- Scope-RBAC consistency (kube-api must declare RBAC, aws-api must not)
+- Scope-RBAC consistency (`kube` must declare RBAC, `aws` must not)
 - Write-TA rules (cooldown > 0, DryRunAction if defined must be a read TA)
 - Timeout ceiling (no TA exceeds `EXECUTION_DEADLINE_SECONDS`)
 - Parameter uniqueness and descriptions

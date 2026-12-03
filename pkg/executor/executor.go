@@ -281,8 +281,8 @@ func (e *Executor) ValidateAction(ctx context.Context, action actions.Action, pa
 // DispatchAsync creates K8s resources (SA, RBAC, STS Secret, Job) for async execution.
 // The single Job pod handles both TA execution and S3 upload using scoped STS credentials.
 //
-// For kube-api TAs: SA impersonation provides K8s access; STS Secret provides S3 upload only.
-// For aws-api TAs: No K8s RBAC needed; STS Secret provides AWS API access + S3 upload.
+// For kube-scoped TAs: SA impersonation provides K8s access; STS Secret provides S3 upload only.
+// For aws-scoped TAs: No K8s RBAC needed; STS Secret provides AWS API access + S3 upload.
 func (e *Executor) DispatchAsync(ctx context.Context, exec *store.Execution, action actions.Action) error {
 	if e.kubeClient == nil || e.stsClient == nil {
 		return fmt.Errorf("executor not fully initialized (missing K8s/STS clients)")
@@ -297,7 +297,7 @@ func (e *Executor) DispatchAsync(ctx context.Context, exec *store.Execution, act
 	saName := fmt.Sprintf("zoa-exec-%s", exec.ID)
 	logger.Info("creating async execution resources")
 
-	// K8s RBAC only for kube-api TAs; AWS TAs get SA only (no Role/RoleBinding)
+	// K8s RBAC only for kube-scoped TAs; aws-scoped TAs get SA only (no Role/RoleBinding)
 	rbacForSA := meta.RBAC
 	if meta.Scope == "aws" {
 		rbacForSA = nil
@@ -308,8 +308,8 @@ func (e *Executor) DispatchAsync(ctx context.Context, exec *store.Execution, act
 	}
 
 	// Build STS credentials for the Job:
-	// - kube-api TAs: assume uploader role (S3 only), session policy restricts to execution prefix
-	// - aws-api TAs: assume aws_read/write role (AWS API + S3 upload in same role)
+	// - kube-scoped TAs: assume uploader role (S3 only), session policy restricts to execution prefix
+	// - aws-scoped TAs: assume aws_read/write role (AWS API + S3 upload in same role)
 	var stsOut *sts.AssumeRoleOutput
 	var err error
 
@@ -320,9 +320,9 @@ func (e *Executor) DispatchAsync(ctx context.Context, exec *store.Execution, act
 		}
 		if roleARN == "" {
 			e.cleanupResources(ctx, exec.ID, saName, meta.RBAC, exec.Params)
-			return fmt.Errorf("no AWS role configured for async aws-api TA type=%q", meta.Type)
+			return fmt.Errorf("no AWS role configured for async aws-scoped TA type=%q", meta.Type)
 		}
-		// No session policy for aws-api TAs: the role's own IAM policy already scopes
+		// No session policy for aws-scoped TAs: the role's own IAM policy already scopes
 		// AWS API access (ec2, eks, etc.) and S3 upload to the artifact bucket.
 		// A restrictive session policy would strip the AWS API permissions because
 		// session policies act as an intersection with the role policy.
@@ -332,7 +332,7 @@ func (e *Executor) DispatchAsync(ctx context.Context, exec *store.Execution, act
 			DurationSeconds: aws.Int32(3600),
 		})
 	} else {
-		// kube-api TAs: S3 upload only via uploader role
+		// kube-scoped TAs: S3 upload only via uploader role
 		sessionPolicy := fmt.Sprintf(`{
 			"Version": "2012-10-17",
 			"Statement": [
@@ -543,7 +543,7 @@ func (e *Executor) cleanupJob(ctx context.Context, executionID string) {
 
 func (e *Executor) buildAWSParams(ctx context.Context, executionID string, params map[string]string, meta actions.ActionMetadata, logger *slog.Logger) (*actions.ExecutionParams, error) {
 	if e.stsClient == nil {
-		return nil, fmt.Errorf("STS client not configured (AWS_READ_ROLE_ARN/AWS_WRITE_ROLE_ARN env vars required for aws-api TAs)")
+		return nil, fmt.Errorf("STS client not configured (AWS_READ_ROLE_ARN/AWS_WRITE_ROLE_ARN env vars required for aws-scoped TAs)")
 	}
 
 	roleARN := e.awsReadRoleARN

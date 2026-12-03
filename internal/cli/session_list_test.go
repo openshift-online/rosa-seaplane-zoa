@@ -18,7 +18,7 @@ func TestListSessions_WhenCalled_ItShouldSetMineTrue(t *testing.T) {
 				t.Fatal("list command must set mine=true")
 			}
 			if query.Get("scope") != "" {
-				t.Fatal("list command must not set legacy scope=mine")
+				t.Fatal("list command must not set scope query param")
 			}
 			return &client.SessionList{Items: []client.Session{}}, nil
 		},
