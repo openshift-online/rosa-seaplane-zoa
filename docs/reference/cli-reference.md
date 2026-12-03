@@ -183,8 +183,6 @@ These apply to **every** subcommand (`session`, `run`, `runs`, `audit`, …). Wh
 
 **Access control (server-side):** the Access Lambda binds each session to the **operator** from your SigV4 identity (IAM role session name). **`session join`** and **`session terminate`** return **403** if you are not the owner. **`session list`** sends **`mine=true`** so you only see your own sessions. **`session history`** lists **all operators** for audit/situational awareness (audited). You cannot join someone else's boundary shell even if you know their session id; Exec credentials are vended only after an ownership check. See [Operator workflow — ownership](guides/operator-workflow.md#4-start-session-join-exec-and-ownership) and [Access API — sessions](reference/api-reference.md#get-apiv0sessions).
 
-<!-- CLEANUP(access-mine-param): see matching comment in api-reference.md GET /api/v0/sessions -->
-
 ### Laptop approval (Access Lambda)
 
 | Command                                           | Description                 |

@@ -96,7 +96,7 @@ make images-push      # dev: push lambda + runner + boundary to Quay (see Makefi
 - **Laptop**: Access Lambda URL (SSM autodiscovery / `zoa` config) — not `ZOA_API_URL`.
 - **Boundary**: `ZOA_API_URL` points at **API** Lambda in that VPC; optional `ZOA_REASON` default for `zoa run`.
 - **TAs**: `pkg/actions/` register via `init()`; conformance enforces naming, RBAC, timeouts, tests.
-- **Scopes**: `kube-api` (RBAC required) vs `aws-api` (no RBAC in metadata).
+- **Scopes**: `kube` (RBAC required) vs `aws` (no RBAC in metadata).
 - **Modes**: sync (in-Lambda) vs async (K8s Job + runner).
 - **Security**: no secrets in `cluster-*` namespaces (`get_secret`); no credential logging; STS + SA impersonation only.
 - **Timeouts**: Lambda ceiling → `EXECUTION_DEADLINE_SECONDS` → per-TA timeout in code.

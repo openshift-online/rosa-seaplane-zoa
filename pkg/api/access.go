@@ -443,7 +443,7 @@ func (h *AccessHandler) handleSessionList(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	// Audit cross-operator queries (session history) but not self-service list (mine=true). CLEANUP(access-mine-param): scope=mine still counts via sessionSelfListQuery.
+	// Audit cross-operator queries (session history) but not self-service list (mine=true).
 	if !sessionListSelfService(q) {
 		h.recordAccessAudit(r, http.StatusOK, "session_history", "", "", q.Get("target"),
 			withAccessAuditPath(V0Prefix+"/sessions"))

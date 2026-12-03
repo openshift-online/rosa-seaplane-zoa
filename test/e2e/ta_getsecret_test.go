@@ -1,6 +1,6 @@
 //go:build e2e
 
-// TA: get_secret (kube-api scope) — includes HCP namespace protection tests.
+// TA: get_secret (kube scope) — includes HCP namespace protection tests.
 
 package e2e
 

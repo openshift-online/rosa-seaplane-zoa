@@ -1,6 +1,6 @@
 //go:build e2e
 
-// TA: list_vpc_endpoints, describe_vpc_endpoint (aws-api scope)
+// TA: list_vpc_endpoints, describe_vpc_endpoint (aws scope)
 
 package e2e
 
@@ -9,7 +9,7 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-var _ = Describe("zoa run VPC endpoint aws-api actions", func() {
+var _ = Describe("zoa run VPC endpoint aws actions", func() {
 	for _, tgt := range targets {
 		tgt := tgt
 

@@ -51,7 +51,7 @@ func newRunsCommand(global *GlobalOptions) *cobra.Command {
   zoa runs --type write --since 12h
 
   # Filter by scope and status
-  zoa runs --scope kube-api --status succeeded --limit 50
+  zoa runs --scope kube --status succeeded --limit 50
 
   # Filter by approval state
   zoa runs --approval not_required --since 7d

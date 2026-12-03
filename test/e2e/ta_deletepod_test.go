@@ -1,6 +1,6 @@
 //go:build e2e
 
-// TA: delete_pod (kube-api scope, write) — deletes a real owned pod via ZOA.
+// TA: delete_pod (kube scope, write) — deletes a real owned pod via ZOA.
 
 package e2e
 

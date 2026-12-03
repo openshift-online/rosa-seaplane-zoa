@@ -1,6 +1,6 @@
 //go:build e2e
 
-// TA: rollout_restart (kube-api scope, write) — restarts workloads via ZOA.
+// TA: rollout_restart (kube scope, write) — restarts workloads via ZOA.
 
 package e2e
 

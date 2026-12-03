@@ -1,6 +1,6 @@
 //go:build e2e
 
-// TA: get_resource (kube-api scope) — generic K8s resource reader.
+// TA: get_resource (kube scope) — generic K8s resource reader.
 
 package e2e
 

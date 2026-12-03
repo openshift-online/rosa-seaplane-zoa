@@ -17,7 +17,7 @@ func TestGetDBResource_Metadata_ItShouldBeAReadOnlyAWSAction(t *testing.T) {
 		t.Errorf("expected name get_db_resource, got %q", meta.Name)
 	}
 	if meta.Scope != ScopeAWS {
-		t.Errorf("expected scope aws-api, got %q", meta.Scope)
+		t.Errorf("expected scope aws, got %q", meta.Scope)
 	}
 	if meta.Type != "read" {
 		t.Errorf("expected type read, got %q", meta.Type)

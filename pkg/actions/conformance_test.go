@@ -90,7 +90,7 @@ func TestAllRegisteredActions_Conformance(t *testing.T) {
 					"this prevents runtime failures where the SA has no permissions")
 			}
 			if meta.Scope == ScopeAWS && meta.RBAC != nil {
-				t.Error("aws-api TAs must NOT declare RBAC — " +
+				t.Error("aws-scoped TAs must NOT declare RBAC — " +
 					"AWS TAs use STS AssumeRole, not K8s ServiceAccount RBAC")
 			}
 

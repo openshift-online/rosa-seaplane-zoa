@@ -58,8 +58,7 @@ var _ = Describe("e2e conformance", func() {
 		})
 	}
 
-	// CLEANUP(scope-wire-format): after image bump, correlate smokes with catalog.ScopeKube/ScopeAWS only.
-	It("smoke tests cover both kube-api and aws-api scopes", func() {
+	It("smoke tests cover both kube and aws scopes", func() {
 		testDir := "."
 		if _, err := os.Stat("test/e2e"); err == nil {
 			testDir = "test/e2e"
@@ -74,8 +73,8 @@ var _ = Describe("e2e conformance", func() {
 			}
 		}
 
-		hasKubeAPISmoke := false
-		hasAWSAPISmoke := false
+		hasKubeSmoke := false
+		hasAWSSmoke := false
 
 		taFiles, err := filepath.Glob(filepath.Join(testDir, "ta_*_test.go"))
 		Expect(err).NotTo(HaveOccurred())
@@ -88,17 +87,17 @@ var _ = Describe("e2e conformance", func() {
 			}
 			for ta, scope := range taScope {
 				if strings.Contains(content, ta) {
-					if credentialScopeFamily(scope) == "kube" {
-						hasKubeAPISmoke = true
+					if scope == "kube" {
+						hasKubeSmoke = true
 					}
-					if credentialScopeFamily(scope) == "aws" {
-						hasAWSAPISmoke = true
+					if scope == "aws" {
+						hasAWSSmoke = true
 					}
 				}
 			}
 		}
 
-		Expect(hasKubeAPISmoke).To(BeTrue(), "smoke suite should include at least one kube-api TA")
-		Expect(hasAWSAPISmoke).To(BeTrue(), "smoke suite should include at least one aws-api TA")
+		Expect(hasKubeSmoke).To(BeTrue(), "smoke suite should include at least one kube-scoped TA")
+		Expect(hasAWSSmoke).To(BeTrue(), "smoke suite should include at least one aws-scoped TA")
 	})
 })

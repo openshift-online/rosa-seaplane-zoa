@@ -1,6 +1,6 @@
 //go:build e2e
 
-// TA: get_db_resource, list_db_gvks (aws-api scope) — seaplane-db readers.
+// TA: get_db_resource, list_db_gvks (aws scope) — seaplane-db readers.
 //
 // RC-only: the seaplane-db lives in the regional cluster VPC, so these TAs
 // are registered on the RC Lambda and are skipped for MC targets.

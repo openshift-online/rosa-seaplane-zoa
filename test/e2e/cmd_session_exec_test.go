@@ -19,7 +19,6 @@ const boundaryExecOKMarker = "__ZOA_E2E_BOUNDARY_OK__"
 const boundaryExecJSONMarker = "__ZOA_E2E_EXEC_JSON__:"
 
 // boundaryExecScript is passed to session start --exec-script. Runs in /home/sre over ECS Exec.
-// CLEANUP(scope-wire-format): jq scope check → `.scope == "kube"` only after fleet image bump.
 func boundaryExecScript(reason, expectedDeployment, expectedTarget string) string {
 	return fmt.Sprintf(`set -euo pipefail
 expected_deployment=%q
@@ -43,7 +42,7 @@ test -n "${ZOA_SESSION_ID:-}"
 echo "$exec_json" | jq -e --arg op "${ZOA_OPERATOR}" --arg sid "${ZOA_SESSION_ID}" '
   .status == "succeeded"
   and .action == "get_resource"
-  and (.scope == "kube" or .scope == "kube-api")
+  and .scope == "kube"
   and (.operator | type == "string")
   and (.operator == $op)
   and (.session_id == $sid)
@@ -96,7 +95,7 @@ func assertBoundaryExecScriptOutput(scriptOut string) (executionID string, exec 
 		"expected zoa run -o json execution object in exec-script output:\n%s", scriptOut)
 	Expect(exec["status"]).To(Equal("succeeded"))
 	Expect(exec["action"]).To(Equal("get_resource"))
-	expectCredentialScope(exec["scope"], "kube")
+	Expect(exec["scope"]).To(Equal("kube"))
 
 	out, ok := exec["output"].([]interface{})
 	Expect(ok).To(BeTrue(), "execution output should be a node list array, got: %T", exec["output"])
