@@ -1,4 +1,4 @@
-# Trusted Actions — Authoring Guide
+# Trusted Actions — Authoring
 
 This guide explains how to create new Trusted Actions (TAs) in Go for the ZOA Lambda architecture.
 

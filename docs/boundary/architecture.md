@@ -22,7 +22,7 @@ Design principles:
 | **Boundary ECS**  | Each target VPC        | Interactive shell + Claude assist                      |
 
 **Laptop** → **Access** only (`zoa session *`, `zoa deployments`, `zoa targets`).  
-**Inside boundary** → **API** (`zoa run`, `zoa actions`, …).
+**Inside boundary** → **API** (`zoa run`, `zoa actions`, `zoa breakglass …`, …).
 
 A compromised **invoker** can manage sessions but cannot impersonate arbitrary TA callers without the **boundary task role** on that VPC’s API URL.
 
@@ -30,13 +30,13 @@ A compromised **invoker** can manage sessions but cannot impersonate arbitrary T
 
 Three credential layers: **invoker + SigV4** to Access, **vended Exec credentials** scoped to one task on join, **ECS task role + SigV4** to the API inside the container.
 
-Human attribution for TAs uses the **[identity bridge](identity-bridge.md)** (task id → session row → `operator`). Full sequence diagram: [Operator workflow #4](../guides/operator-workflow.md#4-start-session-join-exec-and-ownership).
+Human attribution for API work from the boundary (TAs, break-glass, audit) uses the **[identity bridge](../platform/identity-bridge.md)** (task id → session row → `operator`). Full sequence diagram: [Operator workflow #4](../guides/operator-workflow.md#4-start-session-join-exec-and-ownership).
 
 ## Session lifecycle
 
 1. **Start** — Access creates a DynamoDB session, `RunTask` for the boundary container, marks the row **`active`**, returns `deployment/target/session-uuid` (and `task_arn`).
 2. **Join** — Ownership check, vends Exec credentials for the existing task, returns `exec_command`. CLI registers SSM exec id via `exec-attached` (best-effort).
-3. **Work** — ECS Exec shell; MOTD, prompt, `ZOA_SESSION.md`, offline `ZOA_ACTIONS.md`.
+3. **Work** — ECS Exec shell; MOTD, prompt, `ZOA_SESSION.md`, offline `ZOA_ACTIONS.md` and `ZOA_BREAKGLASS_PROFILES.md` (see [boundary/catalog](../../boundary/catalog/README.md)).
 4. **Terminate** — From the laptop: `zoa session terminate <deployment>/<session-id>`. **Exit from Exec does not terminate.**
 5. **Reaper** — Worker stops tasks when **deadline**, **stale creating**, or **idle** policy fires. See [session reaper](session-reaper.md).
 
@@ -86,4 +86,4 @@ Cluster VPCs use **gateway** and **interface** endpoints (S3, DynamoDB, STS, log
 - [Operator workflow](../guides/operator-workflow.md) — end-to-end SRE path
 - [Container image](container-image.md)
 - [Session logging](session-logging.md)
-- [Break-glass (planned)](../break-glass/README.md)
+- [ZOA Break-glass — operator guide](../break-glass/README.md)

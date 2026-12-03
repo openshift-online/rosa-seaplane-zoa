@@ -4,13 +4,15 @@
 
 ZOA deploys **multiple Lambda functions per deployment**:
 
-| Lambda     | Trigger                   | Purpose                                                                                 |
-| ---------- | ------------------------- | --------------------------------------------------------------------------------------- |
-| **API**    | Function URL (IAM auth)   | CLI requests, sync TAs, streaming downloads (per VPC: RC + each MC)                     |
-| **Worker** | EventBridge + self-invoke | Reconciler (1m), GC (5m), **boundary session reaper** (5m), async/approved TA execution |
-| **Access** | Function URL (IAM auth)   | ZOA boundary session lifecycle, target discovery (RC account, no VPC)                   |
+| Lambda     | Trigger                   | Purpose                                                                                                                            |
+| ---------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| **API**    | Function URL (IAM auth)   | CLI requests, sync TAs, streaming downloads (per VPC: RC + each MC)                                                                |
+| **Worker** | EventBridge + self-invoke | Reconciler (1m), GC (5m), **boundary session reaper** (5m), break-glass lifecycle reconcile + RBAC GC, async/approved TA execution |
+| **Access** | Function URL (IAM auth)   | ZOA boundary session lifecycle, target discovery (RC account, no VPC)                                                              |
 
 API, Worker, and Access use the **same container image** (`zoa-lambda`), differentiated by the `HANDLER_MODE` environment variable (`api`, `worker`, `access`).
+
+**Break-glass** lives on the **API** Lambda (per target VPC): `BREAKGLASS_TABLE`, handlers under `pkg/api/breakglass*.go`, credentials via `pkg/executor` + `pkg/breakglass`. Grant windows end on **`request_expires_at` / `grant_expires_at`** (activate checks `grant_expires_at`). The **Worker** reconciles rows to `status=expired` when those timestamps are past and runs RBAC GC (`pkg/scheduler/breakglass_gc.go`). Peer **`POST /api/v0/approve/{id}`** and **`reject`** exist on **both** Access (laptop, compound `deployment/id`) and API (boundary, request UUID). Access does not expose break-glass create/list/activate. One regional DynamoDB table holds grants for all targets in the deployment; each API Lambda still enforces `TARGET_CLUSTER` on activate.
 
 ## Why Separate Functions
 
@@ -40,6 +42,8 @@ The Worker Lambda uses the `route` field in the event payload:
 ```
 
 The **reaper** route enforces boundary **deadline**, **stale creating**, and **idle** policies: queries **`target-status-index`** on the sessions table for `TARGET_CLUSTER`, correlates ECS Exec activity via SSM/CloudWatch for idle, and calls `ecs:StopTask` when needed (`pkg/scheduler/reaper.go`, scheduled from `terraform/modules/zoa-lambda/main.tf`). See [session reaper](../boundary/session-reaper.md).
+
+Phase order, DynamoDB tables, and per-step behavior for all worker routes: **[Worker routes](worker-routes.md)**.
 
 ## Self-Invocation Pattern
 

@@ -2,7 +2,7 @@
 
 The **Worker Lambda** in each target VPC runs a **boundary session reaper** on the same EventBridge schedule as the TA reconciler/GC (`route: reaper`). It stops orphaned **ECS Fargate** boundary tasks and marks DynamoDB session rows **`terminated`** when policy says the session is done.
 
-Implementation: `pkg/scheduler/reaper.go`, `pkg/boundaryexec/activity.go`, `pkg/store/session.go`, wired from `cmd/zoa-lambda/main.go` when `SESSIONS_TABLE` is set.
+Implementation: `pkg/scheduler/reaper.go`, `pkg/boundaryexec/activity.go`, `pkg/store/session.go`, wired from `cmd/zoa-lambda/main.go` on every worker (`SESSIONS_TABLE` required).
 
 ## Ways a session ends
 
@@ -63,13 +63,13 @@ After `ecs:ExecuteCommand` succeeds, the laptop CLI appends the SSM session id t
 
 Access injects at `RunTask` (in addition to task-definition defaults):
 
-| Env                                              | Purpose                                        |
-| ------------------------------------------------ | ---------------------------------------------- |
-| `ZOA_TARGET_TYPE`                                | `rc` or `mc` — selects baked TA catalog file   |
-| `ZOA_SESSION_ID` / `ZOA_OPERATOR` / `ZOA_REASON` | Shell and Claude context (not API audit truth) |
-| `ZOA_API_URL`, `ZOA_TARGET`, `ZOA_DEPLOYMENT`    | API plane wiring                               |
+| Env                                              | Purpose                                                              |
+| ------------------------------------------------ | -------------------------------------------------------------------- |
+| `ZOA_TARGET_TYPE`                                | `rc` or `mc` — filters offline TA/break-glass catalogs at task start |
+| `ZOA_SESSION_ID` / `ZOA_OPERATOR` / `ZOA_REASON` | Shell and Claude context (not API audit truth)                       |
+| `ZOA_API_URL`, `ZOA_TARGET`, `ZOA_DEPLOYMENT`    | API plane wiring                                                     |
 
-Entrypoint copies `/usr/share/zoa/catalog/ZOA_ACTIONS.{rc|mc}.md` → `/home/sre/.claude/ZOA_ACTIONS.md`.
+Entrypoint runs `zoa actions --offline -o markdown` and `zoa breakglass profiles --offline -o markdown` (see [boundary/catalog/README.md](../../boundary/catalog/README.md)).
 
 ## Terraform / IAM (rosa-seaplane)
 
@@ -79,6 +79,7 @@ Entrypoint copies `/usr/share/zoa/catalog/ZOA_ACTIONS.{rc|mc}.md` → `/home/sre
 
 ## Operational notes
 
+- **CloudWatch:** reaper logs use `pillar=sessions` and `phase` (`deadline`, `stale_creating`, `idle`). Phase-level failures use the same `worker phase failed` message as TA/BG reconciler ticks (filter `pillar = "sessions"`).
 - **Idle baseline `createdAt`** includes task provisioning time; slow `RunTask` reduces time before idle reap if the operator never joins.
 - **SSM history pagination** is capped (20 pages); revisit at very high join churn.
 

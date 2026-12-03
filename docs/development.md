@@ -135,7 +135,7 @@ workflow then:
 4. Creates the git tag and GitHub Release with generated notes plus the assets.
 
 Install instructions for end users are in the
-[CLI Reference](cli-reference.md#install).
+[CLI Reference](reference/cli-reference.md#install).
 
 Lambda, runner, and boundary images are separate; they are not GitHub Release assets.
 

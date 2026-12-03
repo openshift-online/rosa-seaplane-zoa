@@ -2,10 +2,10 @@
 
 Boundary sessions produce **two audit layers**:
 
-| Layer                       | Store                                  | Use for                                                                                       |
-| --------------------------- | -------------------------------------- | --------------------------------------------------------------------------------------------- |
-| **ECS Exec PTY transcript** | CloudWatch Logs (`ssm-sessions` group) | Shell forensics: commands typed, `zoa run` stdout in the session, Claude TUI output           |
-| **ZOA application audit**   | DynamoDB **audit** + **executions**    | TA dispatch proof, parameters, operator attribution via [identity bridge](identity-bridge.md) |
+| Layer                       | Store                                  | Use for                                                                                                   |
+| --------------------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| **ECS Exec PTY transcript** | CloudWatch Logs (`ssm-sessions` group) | Shell forensics: commands typed, `zoa run` stdout in the session, Claude TUI output                       |
+| **ZOA application audit**   | DynamoDB **audit** + **executions**    | TA dispatch proof, parameters, operator attribution via [identity bridge](../platform/identity-bridge.md) |
 
 `zoa run` is recorded in DynamoDB **even if** Exec logging fails. Use **`zoa runs`** / **`zoa audit`** for TA detail; use CloudWatch for interactive shell evidence.
 
@@ -13,9 +13,9 @@ Boundary sessions produce **two audit layers**:
 
 Both groups use the **same KMS CMK** as other ZOA resources (shared key on RC; per-cluster key on MC when Terraform does not pass `kms_key_arn`). **Retention** is at least **365 days** (`max(365, boundary_log_retention_days)` in `terraform/modules/zoa-lambda/boundary-ecs.tf`).
 
-| Purpose               | Log group                                     | Stream naming                           | Contents                                                                                                                                                               |
-| --------------------- | --------------------------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Container stdout**  | `/ecs/<cluster_id>/zoa-boundary`              | `container/zoa-boundary/<task-id>`      | Entrypoint only: banner, tool checks, “ready for connections”.                                                                                                         |
+| Purpose               | Log group                                     | Stream naming                           | Contents                                                                                                                                                                           |
+| --------------------- | --------------------------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Container stdout**  | `/ecs/<cluster_id>/zoa-boundary`              | `container/zoa-boundary/<task-id>`      | Entrypoint only: banner, tool checks, “ready for connections”.                                                                                                                     |
 | **ECS Exec sessions** | `/ecs/<cluster_id>/zoa-boundary/ssm-sessions` | `ecs-execute-command-<exec-session-id>` | One stream **per Exec join** (each `zoa session join` or **`session start --exec-script`** / **`join --exec-script`**); shared log group across all boundary tasks on that cluster |
 
 `<cluster_id>` is the Seaplane cluster id (`regional_id` on RC, `management_id` on MC).
@@ -66,7 +66,7 @@ zoa session history <deployment> -o json
 
 Pick the boundary session row, then an entry from **`exec_session_ids`** for the join you care about (most recent is usually last in the array). Table output shows a truncated id or `N joins` — use **JSON** for the full exec id.
 
-Also note **`target_cluster`** on that row (e.g. `eph-3cfd072c-regional`) so you open the correct log group and Grafana datasource (RC vs MC account).
+Also note **`target_cluster`** on that row (e.g. `regional` or `mc01`) so you open the correct log group and Grafana datasource (RC vs MC account).
 
 If **`exec_session_ids`** is empty but you know a join happened, the CLI may have failed exec-attached registration; the reaper can still use SSM/CW directly — operators may need AWS console/SSM session history for that join id.
 
@@ -74,7 +74,7 @@ If **`exec_session_ids`** is empty but you know a join happened, the CLI may hav
 
 Operators use **Grafana** with the **CloudWatch Logs** datasource for the target AWS account — not the AWS CLI on a laptop (and not from inside the boundary container for fleet-wide review).
 
-Same pattern as [Lambda logs in observability](../observability.md#viewing-logs-in-grafana-explorer):
+Same pattern as [Lambda logs in observability](../platform/observability.md#viewing-logs-in-grafana-explorer):
 
 1. Open **Grafana → Explore**.
 2. Select the **CloudWatch Logs** datasource for the account that runs the boundary task:
