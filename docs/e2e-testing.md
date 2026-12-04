@@ -60,9 +60,15 @@ Same **`eph`** gate as session plane (`skipUnlessBreakglassE2E`).
   uses laptop `runZoa(…, "breakglass", "profiles")` to discover live profiles against the promoted image.
 - **`Label("full")`** for boundary specs: `bg_*_test.go` (per profile), `bg_catalog_test.go`, and
   `bg_session_flow_test.go` (**`Ordered` + `Serial`**: parallel grants/creds, list/history, peer-target
-  deny, dedicated-task 409, audit). Scripts use the operator CLI path only (`request` → `activate` →
-  `kubectl auth can-i` / `aws` probes) via `helpers_breakglass_test.go` and `helpers_boundary_session_test.go`
-  (`boundaryShellScript`, `ensureBreakglassBoundarySession` fail-closed baseline).
+  deny, dedicated-task 409, audit). Scripts use the operator CLI path only (`request` → **`--wait`** (60s)
+  → `activate` → `kubectl auth can-i` / `aws` probes) via `helpers_breakglass_test.go` and
+  `helpers_boundary_session_test.go` (`boundaryShellScript`, `ensureBreakglassBoundarySession` fail-closed
+  baseline).
+- **Peer-target deny** (`bg_session_flow_test.go`): requires **RC and MC workers in parallel** (both API
+  URLs) so each side creates grants the other polls via `zoa breakglass history -t <peer-target-id>`.
+  Default poll **40 × 15s (~10m)** before **`__ZOA_E2E_BG_SKIP__`**; override with
+  **`E2E_BG_PEER_GRANT_POLL_ATTEMPTS`** for faster local runs. Transcript progress: **`__ZOA_E2E_BG_POLL__:n/N`**.
+  Exec **`--exec-script-timeout`** is derived from the poll budget (`breakglassPeerGrantPollJoinTimeout`).
 - **AWS probes (safety):** mutation checks use **`--dry-run` only** — no instances created or terminated.
   `aws_write` / `aws_elevated` pick a **real** instance id from `ec2 describe-instances` (running/stopped)
   so IAM is evaluated before `MalformedInstanceID`; `aws_read` / MC `aws_write` deny paths use the same id

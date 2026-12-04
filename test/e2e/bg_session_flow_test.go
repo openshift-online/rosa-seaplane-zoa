@@ -90,7 +90,7 @@ var _ = Describe("zoa break-glass session flow", Ordered, Serial, func() {
 
 				compound, _, err := ensureBreakglassBoundarySession(deployment, targetID, reasonValue)
 				Expect(err).NotTo(HaveOccurred())
-				out, err := joinBoundaryExecScript(compound, breakglassPeerTargetActivateDeniedScript(peerTargetID, pollAttempts), "10m")
+				out, err := joinBoundaryExecScript(compound, breakglassPeerTargetActivateDeniedScript(peerTargetID, pollAttempts), breakglassPeerGrantPollJoinTimeout(pollAttempts))
 				Expect(err).NotTo(HaveOccurred(), out)
 				assertBreakglassExecFinished(out)
 			})

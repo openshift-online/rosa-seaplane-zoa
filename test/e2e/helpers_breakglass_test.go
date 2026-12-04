@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"testing"
 
 	"github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -24,12 +25,14 @@ import (
 const (
 	breakglassExecOKMarker      = "__ZOA_E2E_BG_OK__"
 	breakglassExecSkipMarker    = "__ZOA_E2E_BG_SKIP__"
+	breakglassExecPollMarker    = "__ZOA_E2E_BG_POLL__"
 	breakglassExecJSONPrefix    = "__ZOA_E2E_BG_JSON__:"
 	breakglassExecRequestPrefix = "__ZOA_E2E_BG_REQUEST__:"
 
 	// Peer-target session-flow poll: RC and MC workers run in parallel; wait for peer grants before activate-deny.
 	breakglassPeerGrantPollSleepSec        = 15
-	breakglassPeerGrantPollAttemptsDefault = 40 // 40 × 15s = 10m
+	breakglassPeerGrantPollAttemptsDefault = 40  // 40 × 15s = 10m
+	breakglassPeerGrantPollJoinSlackSec    = 120 // exec-script headroom beyond sleep budget (prompt, history, activate probe)
 )
 
 var liveProfileSetCache sync.Map // key: targetType|apiURL → map[string]bool
@@ -179,7 +182,7 @@ func breakglassRequestActivate(profile, reason string) string {
 	return fmt.Sprintf(`
 req_id=""
 req_outcome=created
-if req_json=$(zoa breakglass request %s --reason %q -o json 2>/tmp/bg-req.err); then
+if req_json=$(zoa breakglass request %s --reason %q --wait --wait-timeout 60s --wait-poll-interval 5s -o json 2>/tmp/bg-req.err); then
   req_id=$(echo "$req_json" | jq -er '.id')
   status=$(echo "$req_json" | jq -er '.status')
   if [ "$status" != "active" ]; then
@@ -301,20 +304,46 @@ func assertBreakglassExecOK(scriptOut string) {
 		"break-glass exec script did not finish:\n%s", scriptOut)
 }
 
+// breakglassPeerGrantPollJoinTimeout returns --exec-script-timeout for the peer-target poll script.
+func breakglassPeerGrantPollJoinTimeout(pollAttempts int) string {
+	if pollAttempts <= 0 {
+		pollAttempts = breakglassPeerGrantPollAttemptsDefault
+	}
+	if pollAttempts > breakglassPeerGrantPollAttemptsDefault {
+		pollAttempts = breakglassPeerGrantPollAttemptsDefault
+	}
+	secs := pollAttempts*breakglassPeerGrantPollSleepSec + breakglassPeerGrantPollJoinSlackSec
+	mins := (secs + 59) / 60
+	if mins < 2 {
+		mins = 2
+	}
+	return fmt.Sprintf("%dm", mins)
+}
+
+// breakglassSkipReasonFromExec returns a skip reason when the script emitted __ZOA_E2E_BG_SKIP__:<reason>
+// (last occurrence — colon required so printf arguments in pasted script source are ignored).
+func breakglassSkipReasonFromExec(scriptOut string) (reason string, ok bool) {
+	needle := breakglassExecSkipMarker + ":"
+	idx := strings.LastIndex(scriptOut, needle)
+	if idx < 0 {
+		return "", false
+	}
+	reason = "break-glass exec script skipped"
+	rest := scriptOut[idx+len(needle):]
+	if cut := strings.IndexAny(rest, "\r\n"); cut >= 0 {
+		rest = rest[:cut]
+	}
+	rest = strings.TrimSpace(rest)
+	rest = strings.Trim(rest, "\"")
+	if rest != "" {
+		reason = rest
+	}
+	return reason, true
+}
+
 // assertBreakglassExecFinished treats __ZOA_E2E_BG_SKIP__ as Ginkgo Skip (virgin env / peer worker lag).
 func assertBreakglassExecFinished(scriptOut string) {
-	if idx := strings.Index(scriptOut, breakglassExecSkipMarker); idx >= 0 {
-		reason := "break-glass exec script skipped"
-		rest := scriptOut[idx+len(breakglassExecSkipMarker):]
-		if strings.HasPrefix(rest, ":") {
-			rest = strings.TrimSpace(rest[1:])
-			if cut := strings.IndexAny(rest, "\r\n"); cut >= 0 {
-				rest = rest[:cut]
-			}
-			if rest != "" {
-				reason = rest
-			}
-		}
+	if reason, skipped := breakglassSkipReasonFromExec(scriptOut); skipped {
 		ginkgo.Skip(reason)
 	}
 	assertBreakglassExecOK(scriptOut)
@@ -545,10 +574,13 @@ peer_target=%q
 peer_id=""
 attempts=%d
 sleep_secs=%d
-for _ in $(seq 1 "$attempts"); do
+poll_i=0
+while [ "$poll_i" -lt "$attempts" ]; do
+  poll_i=$((poll_i + 1))
+  printf '%%s:%%s/%%s\n' %q "$poll_i" "$attempts"
   peer_id=""
   if hist_json=$(zoa breakglass history -t "$peer_target" --status active --since 2h -o json 2>/dev/null); then
-    peer_id=$(printf '%%s' "$hist_json" | jq -r '[((.items // [])[] | select(.id != "") | select((.approval // "approved") | ascii_downcase == "approved" or . == "auto") | .id)][0] // empty' 2>/dev/null) || peer_id=""
+    peer_id=$(printf '%%s' "$hist_json" | jq -r '[(.items // [])[] | select(.id != "") | .id][0] // empty' 2>/dev/null) || peer_id=""
   fi
   if [ -n "$peer_id" ]; then
     break
@@ -556,7 +588,8 @@ for _ in $(seq 1 "$attempts"); do
   sleep "$sleep_secs"
 done
 if [ -z "$peer_id" ]; then
-  echo "%s:no active approved grant on peer target ${peer_target} after ${attempts}x${sleep_secs}s (parallel RC/MC session-flow may not have created peer grants yet)"
+  printf '%%s:no active grant on peer target %%s after %%dx%%ds (parallel RC/MC session-flow may not have created peer grants yet)\n' \
+    %q "$peer_target" "$attempts" "$sleep_secs"
   exit 0
 fi
 if zoa breakglass activate "$peer_id" 2>&1 | tee /tmp/bg-xfail; then
@@ -567,7 +600,7 @@ grep -Eiq 'target_mismatch|HTTP 403' /tmp/bg-xfail || {
   cat /tmp/bg-xfail >&2
   exit 1
 }
-`, peerTargetCluster, pollAttempts, breakglassPeerGrantPollSleepSec, breakglassExecSkipMarker)
+`, peerTargetCluster, pollAttempts, breakglassPeerGrantPollSleepSec, breakglassExecPollMarker, breakglassExecSkipMarker)
 	return breakglassShellScript(body, breakglassExecOKMarker)
 }
 
@@ -611,4 +644,35 @@ func peerTargetIDForType(deployment, peerType string) (string, error) {
 		return "", err
 	}
 	return sessionTargetIDForType(rows, peerType)
+}
+
+func TestBreakglassSkipReasonFromExec_WhenPastedScriptAndRuntimeOutput_ItShouldPreferRuntimeLine(t *testing.T) {
+	transcript := "paste line with \"__ZOA_E2E_BG_SKIP__\" as printf arg\n" +
+		"__ZOA_E2E_BG_POLL__:40/40\n" +
+		"__ZOA_E2E_BG_SKIP__:no active grant on peer target eph-rc after 40x15s (parallel RC/MC session-flow may not have created peer grants yet)\n"
+
+	reason, ok := breakglassSkipReasonFromExec(transcript)
+	if !ok {
+		t.Fatal("expected skip")
+	}
+	if reason == "" || reason == "break-glass exec script skipped" {
+		t.Fatalf("unexpected reason: %q", reason)
+	}
+	if reason == "no active grant on peer target ${peer_target} after ${attempts}x${sleep_secs}s" {
+		t.Fatalf("parsed pasted script, not runtime output: %q", reason)
+	}
+}
+
+func TestBreakglassSkipReasonFromExec_WhenNoColonSuffix_ItShouldNotSkip(t *testing.T) {
+	_, ok := breakglassSkipReasonFromExec("only \"__ZOA_E2E_BG_SKIP__\" in source\n")
+	if ok {
+		t.Fatal("expected no skip without marker colon output line")
+	}
+}
+
+func TestBreakglassPeerGrantPollJoinTimeout_WhenDefaultAttempts_ItShouldCoverSleepBudget(t *testing.T) {
+	got := breakglassPeerGrantPollJoinTimeout(breakglassPeerGrantPollAttemptsDefault)
+	if got != "12m" {
+		t.Fatalf("join timeout = %q, want 12m (40*15s + slack)", got)
+	}
 }
