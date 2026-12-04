@@ -22,6 +22,10 @@ var _ = Describe("zoa run rollout_restart", func() {
 			// (rosa-seaplane, rosa-seaplane-api) run this on every
 			// on-demand-e2e/nightly-ephemeral job via `make
 			// test-e2e-smoke`, so it must never mutate a live cluster.
+			It("describes rollout_restart in the live catalog", Label("smoke"), func() {
+				assertActionDescribe(tgt, "rollout_restart")
+			})
+
 			It("dry-run: validates a real Deployment target without mutating it", Label("smoke"), func() {
 				exec := runAction(tgt, "rollout_restart",
 					"--resource", "deployment", "--namespace", coreDNSNamespace, "--name", coreDNSName, "--dry-run")

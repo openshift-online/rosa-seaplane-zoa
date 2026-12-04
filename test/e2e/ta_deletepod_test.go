@@ -22,6 +22,10 @@ var _ = Describe("zoa run delete_pod", func() {
 				skipUnlessLiveAction(tgt, "delete_pod")
 			})
 
+			It("describes delete_pod in the live catalog", func() {
+				assertActionDescribe(tgt, "delete_pod")
+			})
+
 			It("deletes a real coredns pod via ZOA", func() {
 				// E2E_COREDNS_* env vars (helpers_test.go) pick the workload; list+delete
 				// go through TAs (get_resource, delete_pod). Retries tolerate rollout churn.

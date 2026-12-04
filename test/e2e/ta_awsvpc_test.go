@@ -18,6 +18,14 @@ var _ = Describe("zoa run VPC endpoint aws actions", func() {
 				skipUnlessLiveActions(tgt, "list_vpc_endpoints", "describe_vpc_endpoint")
 			})
 
+			It("describes list_vpc_endpoints in the live catalog", func() {
+				assertActionDescribe(tgt, "list_vpc_endpoints")
+			})
+
+			It("describes describe_vpc_endpoint in the live catalog", func() {
+				assertActionDescribe(tgt, "describe_vpc_endpoint")
+			})
+
 			It("lists VPC endpoints and describes the first one, if any exist", func() {
 				list := runAction(tgt, "list_vpc_endpoints")
 				out := outputMap(list)

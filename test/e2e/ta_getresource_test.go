@@ -1,6 +1,6 @@
 //go:build e2e
 
-// TA: get_resource (kube scope) — generic K8s resource reader.
+// TA: get_resource (kube scope) — list/get table resources; smoke on describe and nodes list.
 
 package e2e
 
@@ -16,6 +16,10 @@ var _ = Describe("zoa run get_resource", func() {
 		Describe(tgt.Name, func() {
 			BeforeEach(func() {
 				skipUnlessLiveAction(tgt, "get_resource")
+			})
+
+			It("describes get_resource in the live catalog", Label("smoke"), func() {
+				assertActionDescribe(tgt, "get_resource")
 			})
 
 			It("lists cluster-scoped resources (nodes)", Label("smoke"), func() {

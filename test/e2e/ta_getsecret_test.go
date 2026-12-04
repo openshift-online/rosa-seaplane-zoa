@@ -18,6 +18,10 @@ var _ = Describe("zoa run get_secret", func() {
 				skipUnlessLiveAction(tgt, "get_secret")
 			})
 
+			It("describes get_secret in the live catalog", func() {
+				assertActionDescribe(tgt, "get_secret")
+			})
+
 			It("lists secrets in a normal namespace (metadata only, no data)", func() {
 				exec := runAction(tgt, "get_secret", "--namespace", "kube-system")
 				rows := outputArray(exec) // nil is fine — zero secrets is a valid outcome
