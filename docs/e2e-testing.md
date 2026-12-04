@@ -463,7 +463,9 @@ still “SRE inside the boundary task.” Session id format and CLI output for a
 
 Exec script chain (**full functional only**): **`start --exec-script`** → **`join --exec-script`** → **`session list`**
 (two exec ids) → **`zoa get`** → **`terminate`**. Tests use CLI **`--exec-script-timeout`** **`5m`** / **`2m`**
-(start vs reconnect). Suite ceilings: **`make test-e2e-smoke`** **8m**, **`make test-e2e`** **30m** per RC/MC worker (Makefile).
+(start vs reconnect). Suite ceilings: **`make test-e2e-smoke`** **8m**; full functional was just under **~10m** per RC/MC
+worker before break-glass **`Label("full")`** specs and is **~18m** with them — Makefile **`test-e2e`** /
+**`test-e2e-zoa`** ginkgo **`--timeout`** is **30m** for slow CI headroom.
 
 #### Why harness markers exist (`__ZOA_E2E_*__`)
 

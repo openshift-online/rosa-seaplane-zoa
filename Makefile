@@ -155,7 +155,7 @@ define run_e2e_parallel
 endef
 
 test-e2e: build $(GINKGO)
-	$(call run_e2e_parallel,--timeout=20m)
+	$(call run_e2e_parallel,--timeout=30m)
 	@echo ""; echo "=== ZOA Monitoring E2E ==="
 	$(call run_e2e_monitoring,)
 
@@ -172,7 +172,7 @@ test-e2e-smoke: build $(GINKGO)
 
 # test-e2e-zoa runs only the ZOA functional e2e suite (no monitoring).
 test-e2e-zoa: build $(GINKGO)
-	$(call run_e2e_parallel,--timeout=20m)
+	$(call run_e2e_parallel,--timeout=30m)
 
 # test-e2e-zoa-smoke runs only the ZOA functional smoke specs (no monitoring).
 test-e2e-zoa-smoke: build $(GINKGO)
