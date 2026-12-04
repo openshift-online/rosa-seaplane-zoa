@@ -20,6 +20,10 @@ var _ = Describe("zoa run must_gather", func() {
 				skipUnlessLiveAction(tgt, "must_gather")
 			})
 
+			It("describes must_gather in the live catalog", func() {
+				assertActionDescribe(tgt, "must_gather")
+			})
+
 			It("rejects missing gather parameter", func() {
 				out := runActionExpectFailure(tgt, "must_gather")
 				// Missing CLI flag → API validateParams before TA Validate.

@@ -41,8 +41,6 @@ func listSessions(ctx context.Context, global *GlobalOptions, opts sessionListOp
 	query := url.Values{}
 	if opts.mine {
 		query.Set("mine", "true")
-		// CLEANUP(access-mine-param): remove scope=mine once fleet Access Lambda supports mine=true (see docs/reference/api-reference.md).
-		query.Set("scope", "mine")
 	}
 	if opts.since != "" {
 		query.Set("since", opts.since)

@@ -2,7 +2,7 @@
 
 // Package e2e is ZOA's deep Trusted Action validation suite. It drives the
 // zoa CLI against real, already-provisioned RC and/or MC ZOA Lambda API URLs
-// and exercises every registered Trusted Action (read/write, kube-api/aws-api,
+// and exercises every registered Trusted Action (read/write, kube/aws scopes,
 // dry-run, error paths, and the audit trail).
 //
 // This suite does not provision any infrastructure itself. Point it at an

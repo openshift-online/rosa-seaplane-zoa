@@ -41,6 +41,9 @@ func (e *Executor) EnsureBreakglassKube(ctx context.Context, requestID, profileI
 		ClusterScoped: true,
 		Rules:         breakglass.EffectiveRBAC(def, e.targetType),
 	}
+	if def.Metadata.Type == breakglass.TypeElevated {
+		rbac.AllowSecretRead = true
+	}
 	saName := breakglassResourceName(requestID)
 	if err := e.createBreakglassResourcesIdempotent(ctx, requestID, saName, rbac); err != nil {
 		e.cleanupBreakglassResources(ctx, requestID, saName, rbac)

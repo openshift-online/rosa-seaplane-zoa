@@ -8,6 +8,7 @@ Emergency scoped **`kubectl`** / **`aws`** from the **boundary only**, after Tru
 | [Execution](execution.md)                                            | Activate, shell wiring, three clocks                                             |
 | [Evidence](evidence.md)                                              | CloudTrail / EKS audit by `zoa-bg-<request-id>`                                  |
 | [Authoring](authoring.md)                                            | `pkg/breakglass/` catalog (like [TA authoring](../trusted-actions/authoring.md)) |
+| [E2E testing — break-glass](../e2e-testing.md#break-glass-e2e)        | Boundary exec-script coverage (`bg_*` specs, session flow)                        |
 | [Approval workflow](../platform/approval-workflow.md)                | Shared TA + break-glass approval (`none` on shipped profiles today)              |
 | [API — break-glass](../reference/api-reference.md#break-glass)       | HTTP routes                                                                      |
 | [CLI — break-glass](../reference/cli-reference.md#break-glass)       | Commands                                                                         |

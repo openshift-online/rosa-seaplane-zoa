@@ -1,6 +1,6 @@
 //go:build e2e
 
-// TA: list_vpc_endpoints, describe_vpc_endpoint (aws-api scope)
+// TA: list_vpc_endpoints, describe_vpc_endpoint (aws scope)
 
 package e2e
 
@@ -9,13 +9,21 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-var _ = Describe("zoa run VPC endpoint aws-api actions", func() {
+var _ = Describe("zoa run VPC endpoint aws actions", func() {
 	for _, tgt := range targets {
 		tgt := tgt
 
 		Describe(tgt.Name, func() {
 			BeforeEach(func() {
 				skipUnlessLiveActions(tgt, "list_vpc_endpoints", "describe_vpc_endpoint")
+			})
+
+			It("describes list_vpc_endpoints in the live catalog", func() {
+				assertActionDescribe(tgt, "list_vpc_endpoints")
+			})
+
+			It("describes describe_vpc_endpoint in the live catalog", func() {
+				assertActionDescribe(tgt, "describe_vpc_endpoint")
 			})
 
 			It("lists VPC endpoints and describes the first one, if any exist", func() {

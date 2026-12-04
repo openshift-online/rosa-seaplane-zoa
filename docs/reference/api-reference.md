@@ -160,8 +160,6 @@ List sessions. Used by both `zoa session list` (own sessions) and `zoa session h
 | `until`    | string | End of time window (same formats as `since`; default: now)               |
 | `limit`    | int    | Max results (default 50, max 200)                                        |
 
-<!-- CLEANUP(access-mine-param): After fleet Access Lambda image supports mine=true, drop scope=mine from internal/cli/session_list.go, legacy branch in pkg/api/session_query.go, and related tests/docs comments. -->
-
 ### Response
 
 ```json

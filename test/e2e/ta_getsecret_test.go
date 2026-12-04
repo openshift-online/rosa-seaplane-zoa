@@ -1,6 +1,6 @@
 //go:build e2e
 
-// TA: get_secret (kube-api scope) — includes HCP namespace protection tests.
+// TA: get_secret (kube scope) — includes HCP namespace protection tests.
 
 package e2e
 
@@ -16,6 +16,10 @@ var _ = Describe("zoa run get_secret", func() {
 		Describe(tgt.Name, func() {
 			BeforeEach(func() {
 				skipUnlessLiveAction(tgt, "get_secret")
+			})
+
+			It("describes get_secret in the live catalog", func() {
+				assertActionDescribe(tgt, "get_secret")
 			})
 
 			It("lists secrets in a normal namespace (metadata only, no data)", func() {

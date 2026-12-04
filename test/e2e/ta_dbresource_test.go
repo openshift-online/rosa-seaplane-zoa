@@ -1,6 +1,6 @@
 //go:build e2e
 
-// TA: get_db_resource, list_db_gvks (aws-api scope) — seaplane-db readers.
+// TA: get_db_resource, list_db_gvks (aws scope) — seaplane-db readers.
 //
 // RC-only: the seaplane-db lives in the regional cluster VPC, so these TAs
 // are registered on the RC Lambda and are skipped for MC targets.
@@ -67,6 +67,10 @@ var _ = Describe("zoa run list_db_gvks", func() {
 			// Backbone: proves the RC Lambda can auth to Aurora (RDS IAM), reach
 			// it across the VPC, and query the live schema. Succeeding with zero
 			// rows is a valid, meaningful pass.
+			It("describes list_db_gvks in the live catalog", func() {
+				assertActionDescribe(tgt, "list_db_gvks")
+			})
+
 			It("reaches the seaplane-db and returns the GVK catalog", func() {
 				exec := runAction(tgt, "list_db_gvks")
 				for _, item := range outputArray(exec) {
@@ -95,6 +99,10 @@ var _ = Describe("zoa run get_db_resource", func() {
 			})
 
 			// --- Backbone: data-independent, always run ---
+
+			It("describes get_db_resource in the live catalog", func() {
+				assertActionDescribe(tgt, "get_db_resource")
+			})
 
 			It("reaches the seaplane-db for a well-formed GVK", func() {
 				// A listing query for a GVK with no rows still succeeds and

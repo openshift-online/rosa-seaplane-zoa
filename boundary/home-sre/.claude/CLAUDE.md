@@ -315,4 +315,4 @@ History lives under **`/home/sre/.claude/`** on the task disk only — **not** s
 - Skipping **namespace listing** and guessing (`openshift-apiserver`, etc.).
 - Using **`kubectl`** instead of **`zoa run`** for inventory or changes.
 - Inventing **`--reason`** placeholders without operator approval.
-- Expecting **EKS control plane pods** inside the cluster (use **`aws-api`** EKS describe/list instead).
+- Expecting **EKS control plane pods** inside the cluster (use **`aws`**-scoped `zoa run` EKS describe/list instead).

@@ -1,6 +1,6 @@
 //go:build e2e
 
-// TA: list_eks_clusters, describe_eks_cluster (aws-api scope)
+// TA: list_eks_clusters, describe_eks_cluster (aws scope)
 
 package e2e
 
@@ -18,8 +18,12 @@ var _ = Describe("zoa run list_eks_clusters", func() {
 				skipUnlessLiveAction(tgt, "list_eks_clusters")
 			})
 
-			// Smoke test: Verifies aws-api scope works (STS AssumeRole, AWS SDK call).
+			// Smoke test: Verifies aws scope works (STS AssumeRole, AWS SDK call).
 			// Fast (~1s) and read-only.
+			It("describes list_eks_clusters in the live catalog", Label("smoke"), func() {
+				assertActionDescribe(tgt, "list_eks_clusters")
+			})
+
 			It("lists EKS clusters in the account", Label("smoke"), func() {
 				list := runAction(tgt, "list_eks_clusters")
 				out := outputMap(list)
@@ -41,6 +45,10 @@ var _ = Describe("zoa run describe_eks_cluster", func() {
 		Describe(tgt.Name, func() {
 			BeforeEach(func() {
 				skipUnlessLiveAction(tgt, "describe_eks_cluster")
+			})
+
+			It("describes describe_eks_cluster in the live catalog", func() {
+				assertActionDescribe(tgt, "describe_eks_cluster")
 			})
 
 			It("describes an existing cluster", func() {

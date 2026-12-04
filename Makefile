@@ -34,7 +34,7 @@ $(GOLANGCI_LINT): $(TOOLS_DIR)/go.mod
 $(GINKGO): $(TOOLS_DIR)/go.mod
 	cd $(TOOLS_DIR); go build -tags=tools -o $(abspath $(TOOLS_BIN_DIR))/ginkgo github.com/onsi/ginkgo/v2/ginkgo
 
-VERSION     = 0.6.0
+VERSION     = 0.6.1
 VERSION_PKG = github.com/openshift-online/rosa-seaplane-zoa/internal/version
 VERSION_LDFLAGS = -X $(VERSION_PKG).Version=$(VERSION) -X $(VERSION_PKG).GitCommit=$(GIT_COMMIT) -X $(VERSION_PKG).BuildDate=$(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 LDFLAGS         = -ldflags "$(VERSION_LDFLAGS)"
@@ -155,7 +155,7 @@ define run_e2e_parallel
 endef
 
 test-e2e: build $(GINKGO)
-	$(call run_e2e_parallel,--timeout=20m)
+	$(call run_e2e_parallel,--timeout=30m)
 	@echo ""; echo "=== ZOA Monitoring E2E ==="
 	$(call run_e2e_monitoring,)
 
@@ -172,7 +172,7 @@ test-e2e-smoke: build $(GINKGO)
 
 # test-e2e-zoa runs only the ZOA functional e2e suite (no monitoring).
 test-e2e-zoa: build $(GINKGO)
-	$(call run_e2e_parallel,--timeout=20m)
+	$(call run_e2e_parallel,--timeout=30m)
 
 # test-e2e-zoa-smoke runs only the ZOA functional smoke specs (no monitoring).
 test-e2e-zoa-smoke: build $(GINKGO)

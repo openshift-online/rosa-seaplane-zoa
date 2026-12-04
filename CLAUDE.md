@@ -96,7 +96,7 @@ make images-push      # dev: push lambda + runner + boundary to Quay (see Makefi
 - **Laptop**: Access Lambda URL (SSM autodiscovery / `zoa` config) — not `ZOA_API_URL`.
 - **Boundary**: `ZOA_API_URL` points at **API** Lambda in that VPC; optional `ZOA_REASON` default for `zoa run`.
 - **TAs**: `pkg/actions/` register via `init()`; conformance enforces naming, RBAC, timeouts, tests.
-- **Scopes**: `kube-api` (RBAC required) vs `aws-api` (no RBAC in metadata).
+- **Scopes**: `kube` (RBAC required) vs `aws` (no RBAC in metadata).
 - **Modes**: sync (in-Lambda) vs async (K8s Job + runner).
 - **Security**: no secrets in `cluster-*` namespaces (`get_secret`); no credential logging; STS + SA impersonation only.
 - **Timeouts**: Lambda ceiling → `EXECUTION_DEADLINE_SECONDS` → per-TA timeout in code.
@@ -110,7 +110,8 @@ make images-push      # dev: push lambda + runner + boundary to Quay (see Makefi
 
 ## Tests
 
-- Test names: `"When ... it should ..."`.
+- **Unit / integration** (`pkg/`, `internal/`, `make test`): use `"When ... it should ..."` in `t.Run`, table `name`, or Ginkgo `It` strings.
+- **Functional e2e** (`test/e2e/`, `//go:build e2e`): Ginkgo `It` titles are short operator/CLI descriptions (e.g. `"describes kube_read in the live catalog"`); do not use the When/it-should pattern. New TA/profile specs: copy a neighbor file or follow `conformance_test.go` hints and [docs/e2e-testing.md](docs/e2e-testing.md).
 - Mocks for AWS interfaces in `pkg/store/`, `pkg/executor/`; `k8s.io/client-go/kubernetes/fake` for K8s.
 - Run `make test` before push; conformance tests are a PR gate.
 

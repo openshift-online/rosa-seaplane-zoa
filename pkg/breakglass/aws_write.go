@@ -8,7 +8,7 @@ func init() {
 			Name:        "aws_write",
 			Scope:       ScopeAWS,
 			Type:        TypeWrite,
-			Description: "ReadOnlyAccess plus RC-only reboot/start/stop. On MC, same effective IAM as aws_read.",
+			Description: "ReadOnlyAccess plus EC2 start/stop/reboot on RC and MC; RDS/ElastiCache reboot on RC only.",
 			Authorization: Authorization{
 				Approval:            "none",
 				DefaultGrantHours:   4,
@@ -16,10 +16,10 @@ func init() {
 			},
 			Capabilities: []string{
 				"Includes ReadOnlyAccess (aws_read)",
-				"RC only: EC2 start/stop/reboot; RDS RebootDBCluster; ElastiCache RebootCacheCluster",
+				"EC2 start/stop/reboot on RC and MC",
+				"RC only: RDS ApplyPendingMaintenanceAction, RebootDBInstance; ElastiCache RebootCacheCluster",
 			},
 			Restrictions: []string{
-				"MC target: same effective IAM as aws_read (no state-change mutations)",
 				"No elevated actions (EC2 terminate, PowerUser); use aws_elevated",
 			},
 			IAMComposition: []string{

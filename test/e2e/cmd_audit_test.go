@@ -6,6 +6,7 @@ package e2e
 
 import (
 	"encoding/json"
+	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -22,27 +23,10 @@ var _ = Describe("zoa audit", func() {
 				Expect(ok).To(BeTrue())
 				Expect(id).NotTo(BeEmpty())
 
-				Eventually(func() bool {
-					out, err := runZoa(tgt, "audit", "-o", "json", "--since", "10m")
-					Expect(err).NotTo(HaveOccurred(), out)
-
-					jsonStr := extractJSON(out)
-					var list struct {
-						Items []struct {
-							ExecutionID string `json:"execution_id"`
-							Action      string `json:"action"`
-						} `json:"items"`
-					}
-					Expect(json.Unmarshal([]byte(jsonStr), &list)).To(Succeed(), out)
-
-					for _, e := range list.Items {
-						if e.ExecutionID == id {
-							Expect(e.Action).To(Equal("get_resource"))
-							return true
-						}
-					}
-					return false
-				}, "30s", "3s").Should(BeTrue(), "dispatched execution %s should show up in `zoa audit`", id)
+				assertAuditExpectationEventually(tgt, "10m", auditExpectation{
+					Action:      "get_resource",
+					ExecutionID: id,
+				}, 30*time.Second, 3*time.Second)
 			})
 
 			It("lists audit entries in table format", func() {

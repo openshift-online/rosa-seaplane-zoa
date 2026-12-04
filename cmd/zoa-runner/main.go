@@ -124,7 +124,7 @@ func main() {
 		execLogger.Warn("in-cluster config not available", "error", err)
 	}
 
-	// Build AWS config from env credentials (injected from STS Secret for aws-api TAs)
+	// Build AWS config from env credentials (injected from STS Secret for aws-scoped TAs)
 	if os.Getenv("AWS_ACCESS_KEY_ID") != "" && os.Getenv("AWS_SECRET_ACCESS_KEY") != "" {
 		awsCfg := aws.Config{
 			Region: region,

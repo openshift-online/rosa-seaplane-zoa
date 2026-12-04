@@ -1,6 +1,6 @@
 //go:build e2e
 
-// TA: delete_pod (kube-api scope, write) — deletes a real owned pod via ZOA.
+// TA: delete_pod (kube scope, write) — deletes a real owned pod via ZOA.
 
 package e2e
 
@@ -20,6 +20,10 @@ var _ = Describe("zoa run delete_pod", func() {
 		Describe(tgt.Name, func() {
 			BeforeEach(func() {
 				skipUnlessLiveAction(tgt, "delete_pod")
+			})
+
+			It("describes delete_pod in the live catalog", func() {
+				assertActionDescribe(tgt, "delete_pod")
 			})
 
 			It("deletes a real coredns pod via ZOA", func() {
