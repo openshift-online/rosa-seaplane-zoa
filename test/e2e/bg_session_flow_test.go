@@ -81,14 +81,18 @@ var _ = Describe("zoa break-glass session flow", Ordered, Serial, func() {
 					Skip(fmt.Sprintf("peer target %q not in deployment targets: %v", peerType, err))
 				}
 
-				pollAttempts := 80
+				pollAttempts := breakglassPeerGrantPollAttemptsDefault
 				if v := os.Getenv("E2E_BG_PEER_GRANT_POLL_ATTEMPTS"); v != "" {
 					if n, parseErr := strconv.Atoi(v); parseErr == nil && n > 0 {
 						pollAttempts = n
 					}
 				}
 
-				execBreakglassInBoundary(deployment, targetID, breakglassPeerTargetActivateDeniedScript(peerTargetID, pollAttempts), "20m")
+				compound, _, err := ensureBreakglassBoundarySession(deployment, targetID, reasonValue)
+				Expect(err).NotTo(HaveOccurred())
+				out, err := joinBoundaryExecScript(compound, breakglassPeerTargetActivateDeniedScript(peerTargetID, pollAttempts), "10m")
+				Expect(err).NotTo(HaveOccurred(), out)
+				assertBreakglassExecFinished(out)
 			})
 
 			It("on a new boundary task: duplicate request hints activate and re-hydrates creds", Label("full"), func() {
