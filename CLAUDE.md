@@ -110,7 +110,8 @@ make images-push      # dev: push lambda + runner + boundary to Quay (see Makefi
 
 ## Tests
 
-- Test names: `"When ... it should ..."`.
+- **Unit / integration** (`pkg/`, `internal/`, `make test`): use `"When ... it should ..."` in `t.Run`, table `name`, or Ginkgo `It` strings.
+- **Functional e2e** (`test/e2e/`, `//go:build e2e`): Ginkgo `It` titles are short operator/CLI descriptions (e.g. `"describes kube_read in the live catalog"`); do not use the When/it-should pattern. New TA/profile specs: copy a neighbor file or follow `conformance_test.go` hints and [docs/e2e-testing.md](docs/e2e-testing.md).
 - Mocks for AWS interfaces in `pkg/store/`, `pkg/executor/`; `k8s.io/client-go/kubernetes/fake` for K8s.
 - Run `make test` before push; conformance tests are a PR gate.
 

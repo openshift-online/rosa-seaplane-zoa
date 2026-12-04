@@ -46,14 +46,42 @@ and again as part of the full functional suite.
 **Session plane e2e** (in `test/e2e/`, **`ZOA_DEPLOYMENT_NAME` contains `eph`** until int/stage has **`rrp-central`**):
 
 - **`Label("smoke")`** (consumer **`make test-e2e-smoke`**, **8m** per RC/MC worker): **`zoa deployments`**, **`zoa targets`**, session CLI validation, **`session start --no-connect`** lifecycle (list, history, terminate, list terminated).
-- **Full functional only** (**`make test-e2e`**, **20m** per worker): boundary **`start|join --exec-script`** (Exec, **`claude -p`**, **`zoa run`** with **`operator`/`session_id` bridge checks**, MOTD/PS1/reason/exit hints, **`exec_session_ids`**, **`zoa get`**) and the exec-script failure path. TA-plane specs assert **`session_id` absent** on direct **`zoa run`** / **`zoa get`** (worker profile, not boundary).
+- **Full functional only** (**`make test-e2e`**, **30m** per worker): boundary **`start|join --exec-script`** (Exec, **`claude -p`**, **`zoa run`** with **`operator`/`session_id` bridge checks**, MOTD/PS1/reason/exit hints, **`exec_session_ids`**, **`zoa get`**) and the exec-script failure path. TA-plane specs assert **`session_id` absent** on direct **`zoa run`** / **`zoa get`** (worker profile, not boundary).
 
 See [Access boundary sessions](#access-boundary-sessions-zoa-access-e2e).
+
+### Break-glass e2e
+
+Same **`eph`** gate as session plane (`skipUnlessBreakglassE2E`).
+
+- **In-boundary only** for `zoa breakglass` (`profiles`, `describe`, `request`, `get`, `activate`,
+  `list`, `history` — API Lambda via `ZOA_API_URL` in the task). From the laptop: Access plane (session,
+  deployments, targets) plus **`zoa audit`** closure in `bg_session_flow_test.go`. Conformance/skip still
+  uses laptop `runZoa(…, "breakglass", "profiles")` to discover live profiles against the promoted image.
+- **`Label("full")`** for boundary specs: `bg_*_test.go` (per profile), `bg_catalog_test.go`, and
+  `bg_session_flow_test.go` (**`Ordered` + `Serial`**: parallel grants/creds, list/history, peer-target
+  deny, dedicated-task 409, audit). Scripts use the operator CLI path only (`request` → `activate` →
+  `kubectl auth can-i` / `aws` probes) via `helpers_breakglass_test.go` and `helpers_boundary_session_test.go`
+  (`boundaryShellScript`, `ensureBreakglassBoundarySession` fail-closed baseline).
+- **AWS probes (safety):** mutation checks use **`--dry-run` only** — no instances created or terminated.
+  `aws_write` / `aws_elevated` pick a **real** instance id from `ec2 describe-instances` (running/stopped)
+  so IAM is evaluated before `MalformedInstanceID`; `aws_read` / MC `aws_write` deny paths use the same id
+  with expected `UnauthorizedOperation` / `AccessDenied`. `aws_write` additionally denies `terminate-instances`
+  dry-run (elevated-only API).
+- **Conformance** (`conformance_test.go`): every TA/profile the Lambda registers must appear in some
+  `ta_*` / `bg_*` source. **Runtime:** `skipUnlessLiveAction` / `skipUnlessLiveProfile` skips when `pkg/`
+  is ahead of the promoted image; once live, missing e2e fails conformance.
 
 **Full functional** (beyond the smoke subset): every registered Trusted Action, both scopes (`kube`/`aws`),
 read+write+dry-run, sync+async, RC and MC, real (non-dry-run) `delete_pod`/`rollout_restart`
 against `kube-system/coredns`, cooldown enforcement, all CLI commands (`get`, `runs`, `audit`,
 `output`, `logs`, `download`), generic param validation, e2e conformance checks.
+
+**Direction (short term):** today **all** TA functional specs use **direct API** on the laptop / CI
+worker profile (no boundary); move them to **in-boundary** execution (same path as break-glass: Access session +
+`join --exec-script`, `ZOA_API_URL` in the task). Break-glass e2e and
+`helpers_boundary_session_test.go` (product-neutral harness) are the template; `ta_*` migration is
+follow-up work.
 
 ### Monitoring Suite Details
 
@@ -435,7 +463,7 @@ still “SRE inside the boundary task.” Session id format and CLI output for a
 
 Exec script chain (**full functional only**): **`start --exec-script`** → **`join --exec-script`** → **`session list`**
 (two exec ids) → **`zoa get`** → **`terminate`**. Tests use CLI **`--exec-script-timeout`** **`5m`** / **`2m`**
-(start vs reconnect). Suite ceilings: **`make test-e2e-smoke`** **8m**, **`make test-e2e`** **20m** per RC/MC worker (Makefile).
+(start vs reconnect). Suite ceilings: **`make test-e2e-smoke`** **8m**, **`make test-e2e`** **30m** per RC/MC worker (Makefile).
 
 #### Why harness markers exist (`__ZOA_E2E_*__`)
 
