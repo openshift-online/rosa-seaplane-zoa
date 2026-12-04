@@ -1,7 +1,7 @@
 //go:build e2e
 
 // Boundary exec-script: operator path inside the task (session start|join --exec-script).
-// Skipped unless sessionE2EEnabled() — TEMPORARY eph gate in helpers_session_test.go.
+// Gated by skipUnlessSessionE2E() (helpers_session_test.go).
 
 package e2e
 
@@ -15,8 +15,9 @@ import (
 	"github.com/openshift-online/rosa-seaplane-zoa/internal/cli"
 )
 
-const boundaryExecOKMarker = "__ZOA_E2E_BOUNDARY_OK__"
-const boundaryExecJSONMarker = "__ZOA_E2E_EXEC_JSON__:"
+// Markers: shared with helpers_boundary_session_test.go (BoundaryHarnessOKMarker, BoundaryExecJSONMarkerPrefix).
+const boundaryExecOKMarker = BoundaryHarnessOKMarker
+const boundaryExecJSONMarker = BoundaryExecJSONMarkerPrefix
 
 // boundaryExecScript is passed to session start --exec-script. Runs in /home/sre over ECS Exec.
 func boundaryExecScript(reason, expectedDeployment, expectedTarget string) string {

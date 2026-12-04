@@ -1,7 +1,7 @@
 //go:build e2e
 
 // Session lifecycle e2e (central profile): validation and --no-connect lifecycle without ECS Exec.
-// Skipped unless sessionE2EEnabled() — TEMPORARY eph gate in helpers_session_test.go.
+// Gated by skipUnlessSessionE2E() (helpers_session_test.go).
 
 package e2e
 
