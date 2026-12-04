@@ -7,20 +7,17 @@ import (
 	"github.com/openshift-online/rosa-seaplane-zoa/pkg/actions"
 )
 
-func TestAwsWriteProfile_WhenRegistered_ItShouldDocumentMcLimitInRestrictions(t *testing.T) {
+func TestAwsWriteProfile_WhenRegistered_ItShouldDocumentEc2AndRcOnlyDataPlaneReboots(t *testing.T) {
 	def, ok := Get("aws_write")
 	if !ok {
 		t.Fatal("aws_write not registered")
 	}
-	found := false
-	for _, line := range def.Metadata.Restrictions {
-		if strings.Contains(line, "MC target:") && strings.Contains(line, "aws_read") {
-			found = true
-			break
-		}
+	capText := strings.Join(def.Metadata.Capabilities, " ")
+	if !strings.Contains(capText, "EC2 start/stop/reboot on RC and MC") {
+		t.Fatalf("expected EC2 on RC+MC in capabilities, got %v", def.Metadata.Capabilities)
 	}
-	if !found {
-		t.Fatalf("expected MC note in restrictions, got %v", def.Metadata.Restrictions)
+	if !strings.Contains(capText, "RC only: RDS ApplyPendingMaintenanceAction") {
+		t.Fatalf("expected RC-only Aurora RDS/ElastiCache in capabilities, got %v", def.Metadata.Capabilities)
 	}
 	if len(def.Metadata.IAMComposition) != 1 || !strings.Contains(def.Metadata.IAMComposition[0], "Role:") {
 		t.Fatalf("expected single role IAM line, got %v", def.Metadata.IAMComposition)
