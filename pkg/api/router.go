@@ -148,8 +148,10 @@ func (h *Handler) registerRoutes() {
 
 	// Break-glass (register scopes before /{scope} patterns if extended)
 	h.mux.HandleFunc("GET "+PathBreakglassProfiles, h.handleListBreakglassProfiles)
-	h.mux.HandleFunc("GET "+PathBreakglassProfiles+"/{name}", h.handleDescribeBreakglassProfile)
-	h.mux.HandleFunc("POST "+PathBreakglassRequests, h.handleCreateBreakglassRequest)
+	h.mux.HandleFunc("GET "+PathBreakglassProfiles+"/{profile}", h.handleDescribeBreakglassProfile)
+	h.mux.HandleFunc("POST "+PathBreakglass+"/{profile}/requests", h.handleCreateBreakglassRequestWithProfile)
+	// zoa:cleanup remove POST PathBreakglassRequests after CLI uses profile-in-path (ROSAENG-75955)
+	h.mux.HandleFunc("POST "+PathBreakglassRequests, h.handleCreateBreakglassRequestLegacy)
 	h.mux.HandleFunc("GET "+PathBreakglassRequests+"/{id}", h.handleGetBreakglassRequest)
 	h.mux.HandleFunc("GET "+PathBreakglassRequests, h.handleListBreakglassRequests)
 	h.mux.HandleFunc("POST "+PathBreakglassRequests+"/{id}/activate", h.handleActivateBreakglassRequest)

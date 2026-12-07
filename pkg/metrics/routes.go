@@ -43,9 +43,18 @@ func NormalizeRoute(method, path string) string {
 	case path == "/api/v0/breakglass/profiles":
 		return method + " /api/v0/breakglass/profiles"
 	case path == "/api/v0/breakglass/requests":
+		// POST create: legacy path (profile in body) shares canonical template with profile-in-path URL.
+		if method == "POST" {
+			return method + " /api/v0/breakglass/{profile}/requests"
+		}
 		return method + " /api/v0/breakglass/requests"
+	case strings.HasPrefix(path, "/api/v0/breakglass/") && strings.HasSuffix(path, "/requests"):
+		segment := strings.TrimSuffix(strings.TrimPrefix(path, "/api/v0/breakglass/"), "/requests")
+		if segment != "" && segment != "profiles" && !strings.Contains(segment, "/") {
+			return method + " /api/v0/breakglass/{profile}/requests"
+		}
 	case strings.HasPrefix(path, "/api/v0/breakglass/profiles/"):
-		return method + " /api/v0/breakglass/profiles/{name}"
+		return method + " /api/v0/breakglass/profiles/{profile}"
 	case strings.HasPrefix(path, "/api/v0/breakglass/requests/") && strings.HasSuffix(path, "/activate"):
 		return method + " /api/v0/breakglass/requests/{id}/activate"
 	case strings.HasPrefix(path, "/api/v0/breakglass/requests/"):
