@@ -12,6 +12,10 @@ const (
 // Platform routes (HANDLER_MODE=api) — cross-cutting; not under /trusted-actions.
 const (
 	PathAudit = V0Prefix + "/audit"
+
+	// PathKubeconfigMint mints a one-hour hosted-cluster kubeconfig.
+	// It is not a Trusted Action: the token is returned on this response and is not stored as action output.
+	PathKubeconfigMint = V0Prefix + "/kubeconfig-mint"
 )
 
 // Break-glass routes (HANDLER_MODE=api).

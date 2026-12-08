@@ -19,6 +19,7 @@ import (
 	"github.com/openshift-online/rosa-seaplane-zoa/pkg/catalog"
 	"github.com/openshift-online/rosa-seaplane-zoa/pkg/config"
 	"github.com/openshift-online/rosa-seaplane-zoa/pkg/executor"
+	"github.com/openshift-online/rosa-seaplane-zoa/pkg/kubeconfigmint"
 	"github.com/openshift-online/rosa-seaplane-zoa/pkg/metrics"
 	"github.com/openshift-online/rosa-seaplane-zoa/pkg/store"
 )
@@ -38,6 +39,7 @@ type Handler struct {
 	s3Client        S3Getter
 	logger          *slog.Logger
 	mux             *http.ServeMux
+	mintKubeconfig  func(ctx context.Context, adminKubeconfig []byte, contextName string) (string, error)
 }
 
 func New(cfg *config.Config, execStore store.ExecutionStore, sessionStore store.SessionStore, breakglassStore store.BreakglassStore, auditStore store.AuditStore, exec *executor.Executor, s3Client S3Getter, logger *slog.Logger) *Handler {
@@ -51,6 +53,7 @@ func New(cfg *config.Config, execStore store.ExecutionStore, sessionStore store.
 		s3Client:        s3Client,
 		logger:          logger,
 		mux:             http.NewServeMux(),
+		mintKubeconfig:  kubeconfigmint.Mint,
 	}
 	h.registerRoutes()
 	return h
@@ -141,6 +144,9 @@ func (h *Handler) registerRoutes() {
 
 	// Audit (must register before /{action})
 	h.mux.HandleFunc("GET "+PathAudit, h.handleAudit)
+
+	// One-hour hosted-cluster kubeconfig. Not a Trusted Action, so nothing is written to the output bucket.
+	h.mux.HandleFunc("POST "+PathKubeconfigMint, h.handleKubeconfigMint)
 
 	// TA metadata
 	h.mux.HandleFunc("GET "+PathTrustedActions+"/{action}", h.handleDescribeActionRoute)

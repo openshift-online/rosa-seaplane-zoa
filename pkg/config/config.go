@@ -134,6 +134,11 @@ type Config struct {
 	BreakglassAWSReadRoleARN     string
 	BreakglassAWSWriteRoleARN    string
 	BreakglassAWSElevatedRoleARN string
+
+	// KubeconfigMintCallers are IAM principals allowed to ask this management-cluster
+	// Lambda to mint a one-hour hosted-cluster kubeconfig. Empty denies every caller.
+	// An IAM role ARN also matches assumed-role sessions of that role.
+	KubeconfigMintCallers []string
 }
 
 func Load() (*Config, error) {
@@ -180,6 +185,7 @@ func Load() (*Config, error) {
 		BreakglassAWSReadRoleARN:       getEnv("BREAKGLASS_AWS_READ_ROLE_ARN", ""),
 		BreakglassAWSWriteRoleARN:      getEnv("BREAKGLASS_AWS_WRITE_ROLE_ARN", ""),
 		BreakglassAWSElevatedRoleARN:   getEnv("BREAKGLASS_AWS_ELEVATED_ROLE_ARN", ""),
+		KubeconfigMintCallers:          splitCSV(getEnv("KUBECONFIG_MINT_CALLERS", "")),
 	}
 
 	validModes := map[string]bool{"api": true, "worker": true, "access": true}
@@ -285,6 +291,21 @@ func (c *Config) IsWorkerMode() bool {
 
 func (c *Config) IsAccessMode() bool {
 	return c.HandlerMode == "access"
+}
+
+func splitCSV(v string) []string {
+	if strings.TrimSpace(v) == "" {
+		return nil
+	}
+	parts := strings.Split(v, ",")
+	out := make([]string, 0, len(parts))
+	for _, part := range parts {
+		part = strings.TrimSpace(part)
+		if part != "" {
+			out = append(out, part)
+		}
+	}
+	return out
 }
 
 func getEnv(key, fallback string) string {

@@ -115,6 +115,15 @@ func New(kubeClient kubernetes.Interface, restConfig *rest.Config, s3Client S3AP
 	}
 }
 
+// KubeClient returns the management-cluster client used to read the admin kubeconfig secret.
+// Trusted Action execution does not use this client directly; it impersonates a per-run ServiceAccount.
+func (e *Executor) KubeClient() kubernetes.Interface {
+	if e == nil {
+		return nil
+	}
+	return e.kubeClient
+}
+
 // SyncContext provides execution metadata for logging and behavior control.
 type SyncContext struct {
 	Operator      string
