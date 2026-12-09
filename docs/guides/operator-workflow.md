@@ -306,6 +306,18 @@ zoa run get_resource --resource pods -n openshift-ingress --reason ROSAENG-1234
 
 **`--reason` is required** on every `zoa run` (Jira issue or PagerDuty incident, e.g. `ROSAENG-1234`, `#123456`).
 
+A hosted cluster's admin kubeconfig lives on the **management cluster**, in namespace `cluster-<uid>`, secret `<hosted-cluster-name>-admin-kubeconfig`. Start the session on that MC. `get_secret` refuses `cluster-*` namespaces and any secret whose name contains `kubeconfig`.
+
+```bash
+zoa describe get_hosted_kubeconfig
+zoa run get_hosted_kubeconfig \
+  --namespace cluster-<uid> \
+  --name <hosted-cluster-name>-admin-kubeconfig \
+  --reason ROSAENG-1234
+```
+
+The command returns the secret as stored. The file is in the action output.
+
 Read [Trusted Actions guide](../trusted-actions/authoring.md) for authoring; [CLAUDE.md](https://github.com/openshift-online/rosa-seaplane-zoa/blob/main/boundary/home-sre/.claude/CLAUDE.md) in the image explains Claude + TA rules.
 
 **Break-glass (last resort):** prefer **`zoa run`**. When no TA fits the operation, use break-glass once, then add a TA so the next incident does not need raw access. **`request`** / **`activate`** attribute **`operator`** through the same [identity bridge](../platform/identity-bridge.md) as **`zoa run`**.

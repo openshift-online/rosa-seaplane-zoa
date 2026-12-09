@@ -28,7 +28,7 @@ Technical flows and Kubernetes objects: [execution.md](execution.md).
 - **Catalog** — compile-time registry; boundary offline markdown from `zoa actions --offline`
 - **Conformance** — `pkg/actions/conformance_test.go` gates metadata, RBAC, timeouts
 - **Cooldown / concurrency** — per target; `--force` bypass (audited)
-- **HCP protection** — e.g. `get_secret` blocks `cluster-*` namespaces
+- **HCP protection** — `get_secret` blocks `cluster-*` namespaces and kubeconfig secret names. `get_hosted_kubeconfig` reads one admin kubeconfig on an MC.
 
 Authoring new actions: [authoring.md](authoring.md).
 
