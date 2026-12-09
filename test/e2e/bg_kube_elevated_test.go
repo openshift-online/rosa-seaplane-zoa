@@ -39,7 +39,6 @@ var _ = Describe("zoa break-glass kube_elevated", Serial, func() {
 				})
 
 				It("activates kube_elevated and proves allow/deny via auth can-i", Label("full"), func() {
-					Skip("kube_elevated activate needs executor AllowSecretRead for elevated profiles; skip until API Lambda is redeployed on this env")
 					out := execBreakglassInBoundary(deployment, targetID, breakglassProfileExecScript("kube_elevated", reasonValue, breakglassKubeElevatedBody()), "10m")
 					Expect(extractBreakglassExecJSON(out, "kube_elevated")).NotTo(BeEmpty())
 					assertBreakglassPS1AfterActivate(deployment, targetID, "kube_elevated")
