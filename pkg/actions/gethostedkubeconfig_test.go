@@ -6,19 +6,27 @@ import (
 	"testing"
 
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/kubernetes/fake"
+	clienttesting "k8s.io/client-go/testing"
 )
 
 func TestGetHostedKubeconfig_WhenSecretIsTheAdminKubeconfig_ItShouldReturnTheFile(t *testing.T) {
 	const file = "apiVersion: v1\nkind: Config\n"
-	client := fake.NewSimpleClientset(&corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{Name: "demo-admin-kubeconfig", Namespace: "cluster-abc"},
-		Data:       map[string][]byte{hostedKubeconfigKey: []byte(file)},
-	})
-	action := &getHostedKubeconfigAction{}
-	result, err := action.Execute(context.Background(), &ExecutionParams{
-		Params:     map[string]string{"namespace": "cluster-abc", "name": "demo-admin-kubeconfig"},
+	client := fake.NewSimpleClientset(
+		&corev1.Secret{
+			ObjectMeta: metav1.ObjectMeta{Name: "pull-secret", Namespace: "cluster-abc"},
+			Data:       map[string][]byte{"dockerconfigjson": []byte("{}")},
+		},
+		&corev1.Secret{
+			ObjectMeta: metav1.ObjectMeta{Name: "demo-admin-kubeconfig", Namespace: "cluster-abc"},
+			Data:       map[string][]byte{hostedKubeconfigKey: []byte(file)},
+		},
+	)
+	result, err := (&getHostedKubeconfigAction{}).Execute(context.Background(), &ExecutionParams{
+		Params:     map[string]string{"namespace": "cluster-abc"},
 		TargetType: TargetTypeMC,
 		KubeClient: client,
 	})
@@ -40,10 +48,49 @@ func TestGetHostedKubeconfig_WhenSecretIsTheAdminKubeconfig_ItShouldReturnTheFil
 	}
 }
 
+func TestGetHostedKubeconfig_WhenNamespaceHasNoAdminKubeconfig_ItShouldReturnEmptyOutput(t *testing.T) {
+	client := fake.NewSimpleClientset(&corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{Name: "pull-secret", Namespace: "cluster-abc"},
+		Data:       map[string][]byte{"dockerconfigjson": []byte("{}")},
+	})
+	result, err := (&getHostedKubeconfigAction{}).Execute(context.Background(), &ExecutionParams{
+		Params:     map[string]string{"namespace": "cluster-abc"},
+		TargetType: TargetTypeMC,
+		KubeClient: client,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !result.Success {
+		t.Fatal("expected success")
+	}
+	output, ok := result.Output.(map[string]string)
+	if !ok {
+		t.Fatalf("output %#v", result.Output)
+	}
+	if _, found := output["kubeconfig"]; found {
+		t.Fatalf("output contains a kubeconfig: %#v", output)
+	}
+}
+
+func TestGetHostedKubeconfig_WhenNamespaceListFails_ItShouldFail(t *testing.T) {
+	client := fake.NewSimpleClientset()
+	client.PrependReactor("list", "secrets", func(clienttesting.Action) (bool, runtime.Object, error) {
+		return true, nil, apierrors.NewNotFound(corev1.Resource("namespaces"), "cluster-missing")
+	})
+	_, err := (&getHostedKubeconfigAction{}).Execute(context.Background(), &ExecutionParams{
+		Params:     map[string]string{"namespace": "cluster-missing"},
+		TargetType: TargetTypeMC,
+		KubeClient: client,
+	})
+	if err == nil || !apierrors.IsNotFound(err) {
+		t.Fatalf("error %v", err)
+	}
+}
+
 func TestGetHostedKubeconfig_WhenNamespaceIsNotAHostedCluster_ItShouldReject(t *testing.T) {
-	action := &getHostedKubeconfigAction{}
-	_, err := action.Execute(context.Background(), &ExecutionParams{
-		Params:     map[string]string{"namespace": "kube-system", "name": "demo-admin-kubeconfig"},
+	_, err := (&getHostedKubeconfigAction{}).Execute(context.Background(), &ExecutionParams{
+		Params:     map[string]string{"namespace": "kube-system"},
 		TargetType: TargetTypeMC,
 		KubeClient: fake.NewSimpleClientset(),
 	})
@@ -52,21 +99,9 @@ func TestGetHostedKubeconfig_WhenNamespaceIsNotAHostedCluster_ItShouldReject(t *
 	}
 }
 
-func TestGetHostedKubeconfig_WhenSecretIsNotAnAdminKubeconfig_ItShouldReject(t *testing.T) {
-	action := &getHostedKubeconfigAction{}
-	err := action.Validate(context.Background(), &ExecutionParams{
-		Params:     map[string]string{"namespace": "cluster-abc", "name": "pull-secret"},
-		TargetType: TargetTypeMC,
-	})
-	if err == nil || !strings.Contains(err.Error(), "admin kubeconfig") {
-		t.Fatalf("error %v", err)
-	}
-}
-
 func TestGetHostedKubeconfig_WhenTargetIsNotMC_ItShouldReject(t *testing.T) {
-	action := &getHostedKubeconfigAction{}
-	err := action.Validate(context.Background(), &ExecutionParams{
-		Params:     map[string]string{"namespace": "cluster-abc", "name": "demo-admin-kubeconfig"},
+	err := (&getHostedKubeconfigAction{}).Validate(context.Background(), &ExecutionParams{
+		Params:     map[string]string{"namespace": "cluster-abc"},
 		TargetType: TargetTypeRC,
 	})
 	if err == nil || !strings.Contains(err.Error(), "management cluster") {
@@ -79,9 +114,8 @@ func TestGetHostedKubeconfig_WhenKubeconfigKeyIsMissing_ItShouldFail(t *testing.
 		ObjectMeta: metav1.ObjectMeta{Name: "demo-admin-kubeconfig", Namespace: "cluster-abc"},
 		Data:       map[string][]byte{"other": []byte("nope")},
 	})
-	action := &getHostedKubeconfigAction{}
-	_, err := action.Execute(context.Background(), &ExecutionParams{
-		Params:     map[string]string{"namespace": "cluster-abc", "name": "demo-admin-kubeconfig"},
+	_, err := (&getHostedKubeconfigAction{}).Execute(context.Background(), &ExecutionParams{
+		Params:     map[string]string{"namespace": "cluster-abc"},
 		TargetType: TargetTypeMC,
 		KubeClient: client,
 	})
@@ -100,5 +134,11 @@ func TestGetHostedKubeconfig_Metadata(t *testing.T) {
 	}
 	if meta.RBAC == nil || !meta.RBAC.AllowSecretRead {
 		t.Fatal("expected secret read")
+	}
+	if len(meta.Parameters) != 1 || meta.Parameters[0].Name != "namespace" || !meta.Parameters[0].Required {
+		t.Fatalf("parameters %#v", meta.Parameters)
+	}
+	if len(meta.RBAC.Rules) != 1 || !strings.Contains(strings.Join(meta.RBAC.Rules[0].Verbs, ","), "list") {
+		t.Fatalf("rules %#v", meta.RBAC.Rules)
 	}
 }

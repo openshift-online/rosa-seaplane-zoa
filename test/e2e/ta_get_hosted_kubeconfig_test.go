@@ -23,7 +23,7 @@ var _ = Describe("zoa run get_hosted_kubeconfig", func() {
 			})
 
 			It("rejects a namespace outside the hosted cluster prefix", func() {
-				out := runActionExpectFailure(tgt, "get_hosted_kubeconfig", "--namespace", "kube-system", "--name", "demo-admin-kubeconfig")
+				out := runActionExpectFailure(tgt, "get_hosted_kubeconfig", "--namespace", "kube-system")
 				Expect(out).To(ContainSubstring("hosted cluster namespace"))
 			})
 		})

@@ -253,7 +253,7 @@ Help the operator document what they did and what TA to implement. Example follo
 ### Suggesting a TA during a session
 
 1. Read **`ZOA_ACTIONS.md`** (baked catalog for **`rc` or `mc`** — no need to run `zoa actions` for the list if the file is present).
-2. Match the problem to **scope** and **type**: e.g. need a Secret in a non-HCP namespace → **`get_secret`** (read); need the hosted cluster admin kubeconfig → **`get_hosted_kubeconfig`** on an MC session (`cluster-<uid>` / `<hosted-cluster-name>-admin-kubeconfig`); need pod list → **`get_resource`** with `--resource pods`; AWS networking → **`list_vpc_endpoints`** / **`describe_vpc_endpoint`**.
+2. Match the problem to **scope** and **type**: e.g. need a Secret in a non-HCP namespace → **`get_secret`** (read); need the hosted cluster admin kubeconfig → **`get_hosted_kubeconfig --namespace cluster-<uid>`** on an MC session; need pod list → **`get_resource`** with `--resource pods`; AWS networking → **`list_vpc_endpoints`** / **`describe_vpc_endpoint`**.
 3. Run **`zoa describe <action>`** when parameters are unclear (live API view with flag bindings).
 4. Execute with **`zoa run …`** (uses **`ZOA_REASON`** / **`ZOA_SESSION.md`** context) or **`--reason TICKET`** when overriding.
 5. Do **not** use `kubectl`/`aws` for operations that have a TA unless break-glass is **active** (after operator ran **`activate`**).
@@ -270,7 +270,7 @@ Do **not** guess namespace names from OpenShift conventions or vague product nam
 
 If the operator names a **component** (“platform API”, “rate limiter”, “operator”), treat that as a **discovery problem** first — list namespaces, then narrow — unless they give an explicit `namespace/name`.
 
-Use the **Platform workloads** section above for RC/MC namespace names (e.g. `platform-api`, `seaplane`, `monitoring`, `thanos`, `loki`, `vector`, `hypershift`, `kube-applier`, `cluster-*` on MC). **`get_secret`** blocks HCP **`cluster-*`** namespaces by design. The admin kubeconfig is **`zoa run get_hosted_kubeconfig --namespace cluster-<uid> --name <hosted-cluster-name>-admin-kubeconfig`** from an MC session.
+Use the **Platform workloads** section above for RC/MC namespace names (e.g. `platform-api`, `seaplane`, `monitoring`, `thanos`, `loki`, `vector`, `hypershift`, `kube-applier`, `cluster-*` on MC). **`get_secret`** blocks HCP **`cluster-*`** namespaces by design. The admin kubeconfig is **`zoa run get_hosted_kubeconfig --namespace cluster-<uid>`** from an MC session.
 
 For bundle collection, see **`must_gather`** in **`ZOA_ACTIONS.md`** (`--gather rc` on RC boundary, `mc` / `hcp` on MC).
 
