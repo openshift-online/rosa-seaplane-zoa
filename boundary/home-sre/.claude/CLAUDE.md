@@ -146,7 +146,7 @@ Three layers — know which to inspect before guessing namespaces:
 | --------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | **Regional platform** | RC EKS + AWS in region                                                                     | API errors, rate limits, authz, regional provisioning | **`platform-api`** ns; **`aws`** TAs for API Gateway / ALB / Valkey (ElastiCache) if exposed                       |
 | **Fleet state**       | RC **`seaplane`** operator + **RDS** (`seaplane-db`) + **DynamoDB** (desires, auth tables) | Cluster/NodePool stuck, placement, MC assignment      | Operator pods on RC; **`aws`** RDS/DynamoDB describe/list TAs when enabled                                     |
-| **MC apply + HCP**    | MC **`kube-applier`** + **`hypershift`** + **`cluster-*`**                                 | Desire not applied on MC; HCP pod failures            | **`kube-applier`** / **`hypershift`** ns; HCP in **`cluster-<id>`** (platform TAs; **`get_secret`** blocked there) |
+| **MC apply + HCP**    | MC **`kube-applier`** + **`hypershift`** + **`cluster-*`**                                 | Desire not applied on MC; HCP pod failures            | **`kube-applier`** / **`hypershift`** ns; HCP in **`cluster-<id>`** (platform TAs; **`get_secret`** blocked there; admin kubeconfig is **`get_hosted_kubeconfig`**) |
 
 **RC vs MC boundary session:** You see **one** EKS cluster at a time. RC issues need an **RC** session (`ZOA_TARGET_TYPE=rc`); MC / HCP issues need an **MC** session. Cross-cluster questions (e.g. “MC metrics in Grafana”) often need **MC** kube discovery **and** understanding that consolidation happens on **RC** observability (see above).
 
@@ -253,7 +253,7 @@ Help the operator document what they did and what TA to implement. Example follo
 ### Suggesting a TA during a session
 
 1. Read **`ZOA_ACTIONS.md`** (baked catalog for **`rc` or `mc`** — no need to run `zoa actions` for the list if the file is present).
-2. Match the problem to **scope** and **type**: e.g. need a Secret in a non-HCP namespace → **`get_secret`** (read); need pod list → **`get_resource`** with `--resource pods`; AWS networking → **`list_vpc_endpoints`** / **`describe_vpc_endpoint`**.
+2. Match the problem to **scope** and **type**: e.g. need a Secret in a non-HCP namespace → **`get_secret`** (read); need the hosted cluster admin kubeconfig → **`get_hosted_kubeconfig --namespace cluster-<uid>`** on an MC session; need pod list → **`get_resource`** with `--resource pods`; AWS networking → **`list_vpc_endpoints`** / **`describe_vpc_endpoint`**.
 3. Run **`zoa describe <action>`** when parameters are unclear (live API view with flag bindings).
 4. Execute with **`zoa run …`** (uses **`ZOA_REASON`** / **`ZOA_SESSION.md`** context) or **`--reason TICKET`** when overriding.
 5. Do **not** use `kubectl`/`aws` for operations that have a TA unless break-glass is **active** (after operator ran **`activate`**).
@@ -270,7 +270,7 @@ Do **not** guess namespace names from OpenShift conventions or vague product nam
 
 If the operator names a **component** (“platform API”, “rate limiter”, “operator”), treat that as a **discovery problem** first — list namespaces, then narrow — unless they give an explicit `namespace/name`.
 
-Use the **Platform workloads** section above for RC/MC namespace names (e.g. `platform-api`, `seaplane`, `monitoring`, `thanos`, `loki`, `vector`, `hypershift`, `kube-applier`, `cluster-*` on MC). **`get_secret`** blocks HCP **`cluster-*`** namespaces by design.
+Use the **Platform workloads** section above for RC/MC namespace names (e.g. `platform-api`, `seaplane`, `monitoring`, `thanos`, `loki`, `vector`, `hypershift`, `kube-applier`, `cluster-*` on MC). **`get_secret`** blocks HCP **`cluster-*`** namespaces by design. The admin kubeconfig is **`zoa run get_hosted_kubeconfig --namespace cluster-<uid>`** from an MC session.
 
 For bundle collection, see **`must_gather`** in **`ZOA_ACTIONS.md`** (`--gather rc` on RC boundary, `mc` / `hcp` on MC).
 
