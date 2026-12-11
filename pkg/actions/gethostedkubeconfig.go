@@ -5,14 +5,13 @@ import (
 	"fmt"
 	"strings"
 
-	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 const (
 	hostedKubeconfigNamespacePrefix = "cluster-"
 	hostedKubeconfigSecretSuffix    = "-admin-kubeconfig"
-	hostedKubeconfigCustomSuffix    = "-custom-admin-kubeconfig"
 	hostedKubeconfigKey             = "kubeconfig"
 )
 
@@ -36,14 +35,15 @@ func (a *getHostedKubeconfigAction) Metadata() ActionMetadata {
 			"zoa run get_hosted_kubeconfig --namespace cluster-00000000-0000-0000-0000-000000000000 --reason ROSAENG-1234",
 		},
 		Parameters: []ParameterDef{
-			{Name: "namespace", Required: true, Description: "Hosted cluster namespace on the management cluster (cluster-<uid>). The action uses the secret in that namespace whose name ends with -admin-kubeconfig. A secret whose name ends with -custom-admin-kubeconfig is skipped."},
+			{Name: "namespace", Required: true, Description: "Hosted cluster namespace on the management cluster (cluster-<uid>). The action reads the HostedCluster in that namespace and returns the secret named <name>-admin-kubeconfig."},
 		},
 		RBAC: &RBACConfig{
 			ClusterScoped:   false,
 			NamespaceParam:  "namespace",
 			AllowSecretRead: true,
 			Rules: []RBACRule{
-				{APIGroups: []string{""}, Resources: []string{"secrets"}, Verbs: []string{"get", "list"}},
+				{APIGroups: []string{"hypershift.openshift.io"}, Resources: []string{"hostedclusters"}, Verbs: []string{"get", "list"}},
+				{APIGroups: []string{""}, Resources: []string{"secrets"}, Verbs: []string{"get"}},
 			},
 		},
 	}
@@ -74,27 +74,22 @@ func (a *getHostedKubeconfigAction) Execute(ctx context.Context, params *Executi
 		return nil, fmt.Errorf("kubernetes client is required")
 	}
 	namespace := strings.TrimSpace(params.Params["namespace"])
-	list, err := params.KubeClient.CoreV1().Secrets(namespace).List(ctx, metav1.ListOptions{})
+	clusterName, err := lookupHostedClusterName(ctx, params, namespace)
 	if err != nil {
-		return nil, fmt.Errorf("listing secrets in %s: %w", namespace, err)
+		return nil, err
 	}
-	var matches []corev1.Secret
-	for _, secret := range list.Items {
-		if isHostedAdminKubeconfigName(secret.Name) {
-			matches = append(matches, secret)
-		}
-	}
-	if len(matches) == 0 {
+	secretName := clusterName + hostedKubeconfigSecretSuffix
+	secret, err := params.KubeClient.CoreV1().Secrets(namespace).Get(ctx, secretName, metav1.GetOptions{})
+	if apierrors.IsNotFound(err) {
 		return &ActionResult{
 			Success: true,
 			Output:  map[string]string{"namespace": namespace},
 			Summary: fmt.Sprintf("No admin kubeconfig in namespace %s", namespace),
 		}, nil
 	}
-	if len(matches) > 1 {
-		return nil, fmt.Errorf("namespace %q has %d admin kubeconfig secrets", namespace, len(matches))
+	if err != nil {
+		return nil, fmt.Errorf("getting secret %s/%s: %w", namespace, secretName, err)
 	}
-	secret := matches[0]
 	raw := secret.Data[hostedKubeconfigKey]
 	if len(raw) == 0 {
 		return nil, fmt.Errorf("secret %s/%s has no %q key", namespace, secret.Name, hostedKubeconfigKey)
@@ -108,11 +103,4 @@ func (a *getHostedKubeconfigAction) Execute(ctx context.Context, params *Executi
 		},
 		Summary: fmt.Sprintf("Read admin kubeconfig %s/%s", namespace, secret.Name),
 	}, nil
-}
-
-func isHostedAdminKubeconfigName(name string) bool {
-	if strings.HasSuffix(name, hostedKubeconfigCustomSuffix) {
-		return false
-	}
-	return strings.HasSuffix(name, hostedKubeconfigSecretSuffix) && len(name) > len(hostedKubeconfigSecretSuffix)
 }
