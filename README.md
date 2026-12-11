@@ -269,7 +269,8 @@ make test-e2e-smoke                # Functional smoke (~2min), then monitoring E
 
 - **Unit — break-glass** (`pkg/breakglass/conformance_test.go`): profile metadata, RBAC, naming, vocabulary ([profiles doc](docs/break-glass/authoring.md)).
 - **Unit — Trusted Actions** (`pkg/actions/conformance_test.go`): metadata, RBAC, write safety, timeouts, parameters, per-TA unit tests, and that each TA has a matching `test/e2e/ta_*` file.
-- **E2E — Trusted Actions** (`test/e2e/conformance_test.go`): live registry vs `ta_*` specs; smoke covers kube and aws scopes. Break-glass E2E is **not** implemented yet.
+- **E2E — Trusted Actions** (`test/e2e/conformance_test.go`): live registry vs `ta_*` specs; smoke covers kube and aws scopes.
+- **E2E — Break-glass** (`test/e2e/bg_*`): per-profile describe/request/activate, catalog listing, ordered session flow with audit closure. Covers `kube_read`, `kube_write`, `kube_elevated`, `aws_read`, `aws_write`, and `aws_elevated` profiles.
 
 ## Infrastructure
 
