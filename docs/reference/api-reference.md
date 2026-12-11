@@ -300,8 +300,8 @@ Served on the **API Lambda** in each target VPC (`BREAKGLASS_TABLE` required). I
 | Method | Path                                        | Description                                                                     |
 | ------ | ------------------------------------------- | ------------------------------------------------------------------------------- |
 | `GET`  | `/api/v0/breakglass/profiles`               | List profiles (`?scope=kube\|aws`, `?type=read\|write\|elevated`) — not audited |
-| `GET`  | `/api/v0/breakglass/profiles/{name}`        | Describe one profile — not audited                                              |
-| `POST` | `/api/v0/breakglass/requests`               | Create request (JSON `profile`, `reason`)                                       |
+| `GET`  | `/api/v0/breakglass/profiles/{profile}`     | Describe one profile — not audited                                              |
+| `POST` | `/api/v0/breakglass/{profile}/requests`     | Create request (JSON `reason` only; profile in path)                          |
 | `GET`  | `/api/v0/breakglass/requests`               | List requests — see query params below                                          |
 | `GET`  | `/api/v0/breakglass/requests/{id}`          | Get one request                                                                 |
 | `POST` | `/api/v0/breakglass/requests/{id}/activate` | Provision kube/AWS creds for **this Lambda's target only**                      |
@@ -330,6 +330,8 @@ Query the audit trail. The store holds TA executions (API Lambda), session opera
 
 The `action` field is a **stable event type** for filtering (`zoa audit --action …`). It is not the HTTP path. High-volume **read-only catalog** calls are intentionally **not** audited (no row, no `action`).
 
+The audit row **`path`** field is usually the HTTP URL the handler served. **Trusted Actions** dispatch stores that URL (action name in the path, as in the response example below). **Access** sessions and **break-glass** use stable audit paths (`sessionAuditPath`, `breakglassAuditPath` in `pkg/api/audit_path.go`): operation or catalog key in the path, without embedding session or request UUIDs in `path`. Break-glass **activate** is called as `POST …/breakglass/requests/{id}/activate`; the stored audit path is `POST …/breakglass/{profile}/activate`. **HTTP metrics** (`HttpRequestCount`) use `metrics.NormalizeRoute` — the same placeholder pattern (`{action}`, `{profile}`, `{id}`) for low-cardinality `RouteTemplate` dims; see [observability — route templates](../platform/observability.md).
+
 | Audited? | Plane  | HTTP                                             | CLI                                   | `action` value                                |
 | -------- | ------ | ------------------------------------------------ | ------------------------------------- | --------------------------------------------- |
 | Yes      | Access | `POST …/sessions/start`                          | `zoa session start`                   | `session_start`                               |
@@ -349,11 +351,11 @@ The `action` field is a **stable event type** for filtering (`zoa audit --action
 | No       | API    | `GET …/trusted-actions`                          | `zoa actions`                         | — (read-only catalog)                         |
 | No       | API    | `GET …/trusted-actions/{action}`                 | `zoa describe`                        | — (read-only catalog)                         |
 | No       | API    | `GET /health`, `GET /version`                    | —                                     | —                                             |
-| Yes      | API    | `POST …/breakglass/requests`                     | `zoa breakglass request`              | `breakglass_request`                          |
-| Yes      | API    | `POST …/breakglass/requests/{id}/activate`       | `zoa breakglass activate`             | `breakglass_activate`                         |
+| Yes      | API    | `POST …/breakglass/{profile}/requests`           | `zoa breakglass request <profile>`    | `breakglass_request`                          |
+| Yes      | API    | `POST …/breakglass/requests/{id}/activate`       | `zoa breakglass activate <id>`      | `breakglass_activate`                         |
 | Yes      | API    | `GET …/breakglass/requests` (no `mine=true`)     | `zoa breakglass history`              | `breakglass_history`                          |
 | No       | API    | `GET …/breakglass/requests?mine=true`            | `zoa breakglass list`                 | — (self-service)                              |
-| No       | API    | `GET …/breakglass/profiles`, `…/profiles/{name}` | `zoa breakglass profiles`, `describe` | — (read-only catalog)                         |
+| No       | API    | `GET …/breakglass/profiles`, `…/profiles/{profile}` | `zoa breakglass profiles`, `describe` | — (read-only catalog)                         |
 
 **Families:** `session_*` = Access session plane; TA name = Trusted Action dispatch; `runs_*` / `run_*` = execution reads; `breakglass_*` = break-glass lifecycle; `audit_query` = querying the audit index itself.
 
@@ -576,23 +578,21 @@ Describe a specific TA including parameters, RBAC, and metadata.
 
 ---
 
-## POST /api/v0/breakglass/requests
+## POST /api/v0/breakglass/{profile}/requests
 
-Create a break-glass request from the boundary. Target cluster and type come from the API Lambda config (`TARGET_CLUSTER`, `ZOA_TARGET_TYPE`), not from the JSON body.
+Create a break-glass request from the boundary (profile in path, like TA `POST …/trusted-actions/{action}/run`). Target cluster and type come from the API Lambda config (`TARGET_CLUSTER`, `ZOA_TARGET_TYPE`), not from the JSON body.
 
 ### Request Body
 
 ```json
 {
-  "profile": "kube_read",
   "reason": "ROSAENG-12345"
 }
 ```
 
-| Field     | Type   | Required | Description                                           |
-| --------- | ------ | -------- | ----------------------------------------------------- |
-| `profile` | string | Yes      | Catalog profile name (`kube_read`, `aws_elevated`, …) |
-| `reason`  | string | Yes      | Jira / PagerDuty ticket (same rules as TA `reason`)   |
+| Field    | Type   | Required | Description                                         |
+| -------- | ------ | -------- | --------------------------------------------------- |
+| `reason` | string | Yes      | Jira / PagerDuty ticket (same rules as TA `reason`) |
 
 ### Response (201)
 
@@ -626,7 +626,7 @@ List break-glass requests.
 
 ## POST /api/v0/breakglass/requests/{id}/activate
 
-Provision scoped **kube** and/or **aws** credentials for interactive use. Caller must be the **same operator** who created the request. Grant must be `status=active`, `approval=approved`, and `now < grant_expires_at`. Grant `target_cluster` must equal this Lambda's `TARGET_CLUSTER`.
+Provision scoped **kube** and/or **aws** credentials for interactive use (`zoa breakglass activate <id>`). Caller must be the **same operator** who created the request. Grant must be `status=active`, `approval=approved`, and `now < grant_expires_at`. Grant `target_cluster` must equal this Lambda's `TARGET_CLUSTER`.
 
 ### Response (200)
 

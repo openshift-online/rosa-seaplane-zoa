@@ -131,9 +131,17 @@ func (r *Reconciler) breakglassExpireIfNeeded(ctx context.Context, item *store.B
 		return nil
 	}
 	expiredAt := now.Format(time.RFC3339Nano)
-	return r.breakglassStore.Transition(ctx, item.RequestID, item.Status, store.StatusExpired, map[string]interface{}{
+	if err := r.breakglassStore.Transition(ctx, item.RequestID, item.Status, store.StatusExpired, map[string]interface{}{
 		"expiredAt": expiredAt,
-	})
+	}); err != nil {
+		return err
+	}
+	updated, err := r.breakglassStore.Get(ctx, item.RequestID)
+	if err != nil || updated == nil {
+		return nil
+	}
+	metrics.EmitGrantForBreakglassRequest(r.cfg.TargetCluster, "", updated)
+	return nil
 }
 
 func breakglassRequestIDFromSAName(name string) string {
