@@ -306,7 +306,7 @@ zoa run get_resource --resource pods -n openshift-ingress --reason ROSAENG-1234
 
 **`--reason` is required** on every `zoa run` (Jira issue or PagerDuty incident, e.g. `ROSAENG-1234`, `#123456`).
 
-A hosted cluster's admin kubeconfig lives on the **management cluster**, in namespace `cluster-<uid>`. Start the session on that MC. The action uses the secret in that namespace whose name ends with `-admin-kubeconfig`. `get_secret` refuses `cluster-*` namespaces and any secret whose name contains `kubeconfig`.
+A hosted cluster's admin kubeconfig lives on the **management cluster**, in namespace `cluster-<uid>`. Start the session on that MC. The action reads the HostedCluster in that namespace and returns the secret named `<name>-admin-kubeconfig`. A custom API DNS secret named `<name>-custom-admin-kubeconfig` is left in place. `get_secret` refuses `cluster-*` namespaces and any secret whose name contains `kubeconfig`.
 
 ```bash
 zoa describe get_hosted_kubeconfig
