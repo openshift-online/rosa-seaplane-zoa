@@ -48,6 +48,88 @@ func TestGetHostedKubeconfig_WhenSecretIsTheAdminKubeconfig_ItShouldReturnTheFil
 	}
 }
 
+func TestGetHostedKubeconfig_WhenCustomKubeconfigIsAlsoPresent_ItShouldReturnTheAdminFile(t *testing.T) {
+	const file = "apiVersion: v1\nkind: Config\nclusters:\n"
+	const custom = "apiVersion: v1\nkind: Config\ncustom: true\n"
+	client := fake.NewSimpleClientset(
+		&corev1.Secret{
+			ObjectMeta: metav1.ObjectMeta{Name: "hcp-test-custom-admin-kubeconfig", Namespace: "cluster-abc"},
+			Data:       map[string][]byte{hostedKubeconfigKey: []byte(custom)},
+		},
+		&corev1.Secret{
+			ObjectMeta: metav1.ObjectMeta{Name: "hcp-test-admin-kubeconfig", Namespace: "cluster-abc"},
+			Data:       map[string][]byte{hostedKubeconfigKey: []byte(file)},
+		},
+	)
+	result, err := (&getHostedKubeconfigAction{}).Execute(context.Background(), &ExecutionParams{
+		Params:     map[string]string{"namespace": "cluster-abc"},
+		TargetType: TargetTypeMC,
+		KubeClient: client,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !result.Success {
+		t.Fatal("expected success")
+	}
+	if strings.Contains(result.Summary, file) || strings.Contains(result.Summary, custom) {
+		t.Fatal("summary contains a kubeconfig")
+	}
+	output, ok := result.Output.(map[string]string)
+	if !ok {
+		t.Fatalf("output %#v", result.Output)
+	}
+	if output["kubeconfig"] != file || output["name"] != "hcp-test-admin-kubeconfig" {
+		t.Fatalf("output name=%q", output["name"])
+	}
+}
+
+func TestGetHostedKubeconfig_WhenOnlyTheCustomKubeconfigIsPresent_ItShouldReturnEmptyOutput(t *testing.T) {
+	client := fake.NewSimpleClientset(&corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{Name: "hcp-test-custom-admin-kubeconfig", Namespace: "cluster-abc"},
+		Data:       map[string][]byte{hostedKubeconfigKey: []byte("apiVersion: v1\nkind: Config\ncustom: true\n")},
+	})
+	result, err := (&getHostedKubeconfigAction{}).Execute(context.Background(), &ExecutionParams{
+		Params:     map[string]string{"namespace": "cluster-abc"},
+		TargetType: TargetTypeMC,
+		KubeClient: client,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !result.Success {
+		t.Fatal("expected success")
+	}
+	output, ok := result.Output.(map[string]string)
+	if !ok {
+		t.Fatalf("output %#v", result.Output)
+	}
+	if _, found := output["kubeconfig"]; found {
+		t.Fatalf("output contains a kubeconfig: %#v", output)
+	}
+}
+
+func TestGetHostedKubeconfig_WhenTwoAdminKubeconfigsExist_ItShouldFail(t *testing.T) {
+	client := fake.NewSimpleClientset(
+		&corev1.Secret{
+			ObjectMeta: metav1.ObjectMeta{Name: "one-admin-kubeconfig", Namespace: "cluster-abc"},
+			Data:       map[string][]byte{hostedKubeconfigKey: []byte("one")},
+		},
+		&corev1.Secret{
+			ObjectMeta: metav1.ObjectMeta{Name: "two-admin-kubeconfig", Namespace: "cluster-abc"},
+			Data:       map[string][]byte{hostedKubeconfigKey: []byte("two")},
+		},
+	)
+	_, err := (&getHostedKubeconfigAction{}).Execute(context.Background(), &ExecutionParams{
+		Params:     map[string]string{"namespace": "cluster-abc"},
+		TargetType: TargetTypeMC,
+		KubeClient: client,
+	})
+	if err == nil || !strings.Contains(err.Error(), "2 admin kubeconfig secrets") {
+		t.Fatalf("error %v", err)
+	}
+}
+
 func TestGetHostedKubeconfig_WhenNamespaceHasNoAdminKubeconfig_ItShouldReturnEmptyOutput(t *testing.T) {
 	client := fake.NewSimpleClientset(&corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{Name: "pull-secret", Namespace: "cluster-abc"},

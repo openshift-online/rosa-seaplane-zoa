@@ -12,6 +12,7 @@ import (
 const (
 	hostedKubeconfigNamespacePrefix = "cluster-"
 	hostedKubeconfigSecretSuffix    = "-admin-kubeconfig"
+	hostedKubeconfigCustomSuffix    = "-custom-admin-kubeconfig"
 	hostedKubeconfigKey             = "kubeconfig"
 )
 
@@ -35,7 +36,7 @@ func (a *getHostedKubeconfigAction) Metadata() ActionMetadata {
 			"zoa run get_hosted_kubeconfig --namespace cluster-00000000-0000-0000-0000-000000000000 --reason ROSAENG-1234",
 		},
 		Parameters: []ParameterDef{
-			{Name: "namespace", Required: true, Description: "Hosted cluster namespace on the management cluster (cluster-<uid>). The action uses the secret in that namespace whose name ends with -admin-kubeconfig."},
+			{Name: "namespace", Required: true, Description: "Hosted cluster namespace on the management cluster (cluster-<uid>). The action uses the secret in that namespace whose name ends with -admin-kubeconfig. A secret whose name ends with -custom-admin-kubeconfig is skipped."},
 		},
 		RBAC: &RBACConfig{
 			ClusterScoped:   false,
@@ -110,5 +111,8 @@ func (a *getHostedKubeconfigAction) Execute(ctx context.Context, params *Executi
 }
 
 func isHostedAdminKubeconfigName(name string) bool {
+	if strings.HasSuffix(name, hostedKubeconfigCustomSuffix) {
+		return false
+	}
 	return strings.HasSuffix(name, hostedKubeconfigSecretSuffix) && len(name) > len(hostedKubeconfigSecretSuffix)
 }
