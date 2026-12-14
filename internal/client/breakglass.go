@@ -102,9 +102,10 @@ func (c *Client) ListBreakglassProfiles(ctx context.Context, query url.Values) (
 }
 
 func (c *Client) CreateBreakglassRequest(ctx context.Context, profileName, reason string) (*BreakglassRequest, error) {
-	body := map[string]string{"profile": profileName, "reason": reason}
+	body := map[string]string{"reason": reason}
+	path := "/breakglass/" + url.PathEscape(profileName) + "/requests"
 	var resp BreakglassRequest
-	if err := c.doV0(ctx, http.MethodPost, "/breakglass/requests", body, &resp); err != nil {
+	if err := c.doV0(ctx, http.MethodPost, path, body, &resp); err != nil {
 		return nil, err
 	}
 	return &resp, nil
