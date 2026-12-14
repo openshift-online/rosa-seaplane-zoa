@@ -35,17 +35,17 @@ var _ = Describe("zoa break-glass kube_read", Serial, func() {
 					targetID = ctx.TargetID
 				})
 
-				It("describes kube_read in the live catalog", Label("full"), func() {
+				It("describes kube_read in the live catalog", Label("smoke"), func() {
 					out := execBreakglassInBoundary(deployment, targetID, breakglassDescribeProfileScript("kube_read"), "5m")
 					assertBreakglassProfileDescribeFromExec(out, "kube_read")
 				})
 
-				It("request then get --wait returns active metadata and human get matches", Label("full"), func() {
+				It("request then get --wait returns active metadata and human get matches", Label("smoke"), func() {
 					out := execBreakglassInBoundary(deployment, targetID, breakglassRequestThenGetWaitScript("kube_read", reasonValue), "10m")
 					Expect(extractBreakglassExecJSON(out, "wait")).NotTo(BeEmpty())
 				})
 
-				It("activates kube_read and proves allow/deny via auth can-i", Label("full"), func() {
+				It("activates kube_read and proves allow/deny via auth can-i", Label("smoke"), func() {
 					out := execBreakglassInBoundary(deployment, targetID, breakglassProfileExecScript("kube_read", reasonValue, breakglassKubeReadBody()), "10m")
 					Expect(extractBreakglassExecJSON(out, "kube_read")).NotTo(BeEmpty())
 					assertBreakglassPS1AfterActivate(deployment, targetID, "kube_read")

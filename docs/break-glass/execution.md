@@ -21,7 +21,7 @@ sequenceDiagram
     participant Audit as Audit DynamoDB
     participant Laptop as Laptop (optional)
 
-    B->>API: POST /breakglass/requests
+    B->>API: POST /breakglass/{profile}/requests
     API->>DDB: PUT request (pending / approved)
     API->>Audit: breakglass request
     API-->>B: request-id, grant_expires_at

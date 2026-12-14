@@ -122,7 +122,7 @@ E2E_GINKGO_RUN = ZOA_BIN=$(ZOA_BIN_ABS) $(GINKGO) --tags=e2e -vv $(GINKGO_FLAGS)
 
 # Monitoring e2e: ginkgo -vv + JUnit (ARTIFACT_DIR in Prow, ./test-results locally).
 TEST_OUTPUT_DIR        ?= $(or $(ARTIFACT_DIR),./test-results)
-E2E_MONITORING_TIMEOUT ?= 15m
+E2E_MONITORING_TIMEOUT ?= 20m
 E2E_MONITORING_JUNIT   ?= junit-zoa-monitoring.xml
 
 define run_e2e_monitoring
@@ -161,7 +161,7 @@ test-e2e: build $(GINKGO)
 
 # test-e2e-smoke runs only specs with Label("smoke") — fast path for rosa-seaplane/-api presubmits.
 # Includes core TA checks and Access laptop session specs (deployments, targets, session lifecycle when eph).
-# Boundary exec-script e2e is full-only (make test-e2e / test-e2e-zoa, no smoke label).
+# Break-glass kube_read/aws_read in-boundary specs are smoke; other boundary exec-script e2e is full-only.
 # Monitoring smoke excludes Label("full") specs (identity bridge + boundary CI TaskCount need exec-script / RUNNING tasks).
 # Session-dependent smoke metrics (Access HTTP, boundary ECS, zoa:access_availability) also skip
 # when ZOA_DEPLOYMENT_NAME does not contain "eph" — same gate as session-plane CLI e2e.

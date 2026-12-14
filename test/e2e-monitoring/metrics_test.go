@@ -121,7 +121,6 @@ var _ = Describe("ZOA Metrics", func() {
 		})
 
 		It("should have break-glass HTTP route metrics", Label("smoke"), func() {
-			Skip(BreakglassMonitoringE2ESkip)
 			query := `count(aws_zoa_http_request_count_sum{dimension_RouteTemplate=~".*breakglass.*"}) > 0`
 			Eventually(func() bool {
 				resp := thanosQuery(client, query)
@@ -131,7 +130,6 @@ var _ = Describe("ZOA Metrics", func() {
 		})
 
 		It("should have break-glass create route on normalized template", Label("smoke"), func() {
-			Skip(BreakglassMonitoringE2ESkip)
 			query := `count(aws_zoa_http_request_count_sum{dimension_RouteTemplate="POST /api/v0/breakglass/{profile}/requests"}) > 0`
 			Eventually(func() bool {
 				resp := thanosQuery(client, query)
@@ -141,7 +139,6 @@ var _ = Describe("ZOA Metrics", func() {
 		})
 
 		It("should have break-glass activate route on normalized template", Label("smoke"), func() {
-			Skip(BreakglassMonitoringE2ESkip)
 			query := `count(aws_zoa_http_request_count_sum{dimension_RouteTemplate="POST /api/v0/breakglass/requests/{id}/activate"}) > 0`
 			Eventually(func() bool {
 				resp := thanosQuery(client, query)
@@ -151,7 +148,6 @@ var _ = Describe("ZOA Metrics", func() {
 		})
 
 		It("should have grant count metrics after break-glass traffic", Label("smoke"), func() {
-			Skip(BreakglassMonitoringE2ESkip)
 			query := `count(aws_zoa_grant_count_sum{dimension_Step=~"request|activate"}) > 0`
 			Eventually(func() bool {
 				resp := thanosQuery(client, query)
@@ -212,7 +208,7 @@ var _ = Describe("ZOA Metrics", func() {
 			Eventually(func() bool {
 				resp := thanosQuery(client, query)
 				return resp.Status == "success" && len(resp.Data.Result) > 0
-			}, "5m", "15s").Should(BeTrue(),
+			}, "8m", "15s").Should(BeTrue(),
 				"Expected ZOA EMF metrics with cluster_type=management-cluster")
 		})
 
@@ -230,7 +226,7 @@ var _ = Describe("ZOA Metrics", func() {
 			Eventually(func() bool {
 				resp := thanosQuery(client, query)
 				return resp.Status == "success" && len(resp.Data.Result) > 0
-			}, "5m", "15s").Should(BeTrue(),
+			}, "8m", "15s").Should(BeTrue(),
 				"Expected Lambda ZOA metrics with cluster_type=management-cluster")
 		})
 	})
@@ -280,7 +276,7 @@ var _ = Describe("ZOA Metrics", func() {
 				regionalClusters = discoverZOAClusters(client, clusterTypeRegional)
 				managementClusters = discoverZOAClusters(client, clusterTypeManagement)
 				return len(regionalClusters) > 0 && len(managementClusters) > 0
-			}, "5m", "15s").Should(BeTrue(),
+			}, "8m", "15s").Should(BeTrue(),
 				"discover ZOA Lambda metric clusters for regional-cluster and management-cluster")
 			GinkgoWriter.Printf("regional clusters: %v\n", regionalClusters)
 			GinkgoWriter.Printf("management clusters: %v\n", managementClusters)
@@ -334,11 +330,9 @@ var _ = Describe("ZOA Metrics", func() {
 		for _, rule := range ruleNamesSmokeBreakglass {
 			rule := rule
 			It("should have "+rule+" on every regional cluster", Label("smoke"), func() {
-				Skip(BreakglassMonitoringE2ESkip)
 				assertRuleOnAllClusters(rule, regionalClusters, "regional")
 			})
 			It("should have "+rule+" on every management cluster", Label("smoke"), func() {
-				Skip(BreakglassMonitoringE2ESkip)
 				assertRuleOnAllClusters(rule, managementClusters, "management")
 			})
 		}
