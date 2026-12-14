@@ -120,6 +120,46 @@ var _ = Describe("ZOA Metrics", func() {
 				"Expected dimension_Status=succeeded on execution metrics")
 		})
 
+		It("should have break-glass HTTP route metrics", Label("smoke"), func() {
+			Skip(BreakglassMonitoringE2ESkip)
+			query := `count(aws_zoa_http_request_count_sum{dimension_RouteTemplate=~".*breakglass.*"}) > 0`
+			Eventually(func() bool {
+				resp := thanosQuery(client, query)
+				return resp.Status == "success" && len(resp.Data.Result) > 0
+			}, "5m", "15s").Should(BeTrue(),
+				"Expected break-glass RouteTemplate on HTTP metrics after bg e2e traffic")
+		})
+
+		It("should have break-glass create route on normalized template", Label("smoke"), func() {
+			Skip(BreakglassMonitoringE2ESkip)
+			query := `count(aws_zoa_http_request_count_sum{dimension_RouteTemplate="POST /api/v0/breakglass/{profile}/requests"}) > 0`
+			Eventually(func() bool {
+				resp := thanosQuery(client, query)
+				return resp.Status == "success" && len(resp.Data.Result) > 0
+			}, "5m", "15s").Should(BeTrue(),
+				"Expected SLI route POST …/breakglass/{profile}/requests")
+		})
+
+		It("should have break-glass activate route on normalized template", Label("smoke"), func() {
+			Skip(BreakglassMonitoringE2ESkip)
+			query := `count(aws_zoa_http_request_count_sum{dimension_RouteTemplate="POST /api/v0/breakglass/requests/{id}/activate"}) > 0`
+			Eventually(func() bool {
+				resp := thanosQuery(client, query)
+				return resp.Status == "success" && len(resp.Data.Result) > 0
+			}, "5m", "15s").Should(BeTrue(),
+				"Expected SLI route POST …/requests/{id}/activate after bg e2e")
+		})
+
+		It("should have grant count metrics after break-glass traffic", Label("smoke"), func() {
+			Skip(BreakglassMonitoringE2ESkip)
+			query := `count(aws_zoa_grant_count_sum{dimension_Step=~"request|activate"}) > 0`
+			Eventually(func() bool {
+				resp := thanosQuery(client, query)
+				return resp.Status == "success" && len(resp.Data.Result) > 0
+			}, "5m", "15s").Should(BeTrue(),
+				"Expected aws_zoa_grant_count_sum after break-glass request/activate")
+		})
+
 		It("should have HTTP request metrics", Label("smoke"), func() {
 			query := `count(aws_zoa_http_request_count_sum) > 0`
 			Eventually(func() bool {
@@ -259,6 +299,11 @@ var _ = Describe("ZOA Metrics", func() {
 			"zoa:api_availability",
 		}
 
+		ruleNamesSmokeBreakglass := []string{
+			"zoa:bg_activate_availability",
+			"zoa:bg_request_availability",
+		}
+
 		// Full functional only: recording rule needs bridge Outcome=hit (boundary exec-script).
 		ruleNamesFull := []string{
 			"zoa:identity_bridge_hit_rate",
@@ -283,6 +328,17 @@ var _ = Describe("ZOA Metrics", func() {
 				assertRuleOnAllClusters(rule, regionalClusters, "regional")
 			})
 			It("should have "+rule+" on every management cluster", Label("smoke"), func() {
+				assertRuleOnAllClusters(rule, managementClusters, "management")
+			})
+		}
+		for _, rule := range ruleNamesSmokeBreakglass {
+			rule := rule
+			It("should have "+rule+" on every regional cluster", Label("smoke"), func() {
+				Skip(BreakglassMonitoringE2ESkip)
+				assertRuleOnAllClusters(rule, regionalClusters, "regional")
+			})
+			It("should have "+rule+" on every management cluster", Label("smoke"), func() {
+				Skip(BreakglassMonitoringE2ESkip)
 				assertRuleOnAllClusters(rule, managementClusters, "management")
 			})
 		}

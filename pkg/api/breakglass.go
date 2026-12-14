@@ -13,6 +13,7 @@ import (
 	"github.com/openshift-online/rosa-seaplane-zoa/internal/version"
 	"github.com/openshift-online/rosa-seaplane-zoa/pkg/breakglass"
 	"github.com/openshift-online/rosa-seaplane-zoa/pkg/catalog"
+	"github.com/openshift-online/rosa-seaplane-zoa/pkg/metrics"
 	"github.com/openshift-online/rosa-seaplane-zoa/pkg/reason"
 	"github.com/openshift-online/rosa-seaplane-zoa/pkg/store"
 )
@@ -39,7 +40,7 @@ func (h *Handler) handleListBreakglassProfiles(w http.ResponseWriter, r *http.Re
 }
 
 func (h *Handler) handleDescribeBreakglassProfile(w http.ResponseWriter, r *http.Request) {
-	profileName := r.PathValue("name")
+	profileName := r.PathValue("profile")
 	def, ok := breakglass.Get(profileName)
 	if !ok {
 		writeError(w, http.StatusNotFound, "not_found", "unknown break-glass profile")
@@ -57,14 +58,27 @@ type breakglassCreateRequest struct {
 	Reason  string `json:"reason"`
 }
 
-func (h *Handler) handleCreateBreakglassRequest(w http.ResponseWriter, r *http.Request) {
+// handleCreateBreakglassRequestLegacy serves POST …/breakglass/requests (profile in JSON body).
+// zoa:cleanup remove with route registration after CLI uses profile-in-path.
+func (h *Handler) handleCreateBreakglassRequestLegacy(w http.ResponseWriter, r *http.Request) {
+	h.createBreakglassRequest(w, r, "")
+}
+
+func (h *Handler) handleCreateBreakglassRequestWithProfile(w http.ResponseWriter, r *http.Request) {
+	h.createBreakglassRequest(w, r, strings.TrimSpace(r.PathValue("profile")))
+}
+
+func (h *Handler) createBreakglassRequest(w http.ResponseWriter, r *http.Request, profileFromPath string) {
 	var body breakglassCreateRequest
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_request", "invalid JSON body")
 		return
 	}
-	body.Profile = strings.TrimSpace(body.Profile)
-	if body.Profile == "" {
+	profile := profileFromPath
+	if profile == "" {
+		profile = strings.TrimSpace(body.Profile)
+	}
+	if profile == "" {
 		writeError(w, http.StatusBadRequest, "invalid_request", "profile is required")
 		return
 	}
@@ -77,7 +91,7 @@ func (h *Handler) handleCreateBreakglassRequest(w http.ResponseWriter, r *http.R
 		writeError(w, http.StatusBadRequest, code, err.Error())
 		return
 	}
-	def, ok := breakglass.Get(body.Profile)
+	def, ok := breakglass.Get(profile)
 	if !ok {
 		writeError(w, http.StatusNotFound, "not_found", "unknown break-glass profile")
 		return
@@ -87,7 +101,7 @@ func (h *Handler) handleCreateBreakglassRequest(w http.ResponseWriter, r *http.R
 		writeError(w, http.StatusUnauthorized, "unauthorized", "could not resolve operator identity")
 		return
 	}
-	if existing, err := findActiveBreakglassGrant(r.Context(), h.breakglassStore, operator, body.Profile, h.cfg.TargetCluster); err != nil {
+	if existing, err := findActiveBreakglassGrant(r.Context(), h.breakglassStore, operator, profile, h.cfg.TargetCluster); err != nil {
 		h.logger.Error("find active breakglass grant", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal_error", "failed to create break-glass request")
 		return
@@ -101,7 +115,7 @@ func (h *Handler) handleCreateBreakglassRequest(w http.ResponseWriter, r *http.R
 	taskID, _ := extractTaskIDFromSigner(signerARN)
 	req := &store.BreakglassRequest{
 		RequestID:        uuid.NewString(),
-		Profile:          body.Profile,
+		Profile:          profile,
 		Reason:           reasonValue,
 		Operator:         operator,
 		ReqSignerARN:     signerARN,
@@ -123,7 +137,7 @@ func (h *Handler) handleCreateBreakglassRequest(w http.ResponseWriter, r *http.R
 		return
 	}
 	h.recordAudit(r, http.StatusCreated, AuditActionBreakglassRequest, req.RequestID,
-		withReason(reasonValue), withAuditPath(breakglassAuditPath(body.Profile, "requests")))
+		withReason(reasonValue), withAuditPath(breakglassAuditPath(profile, "requests")))
 
 	resp, err := ApproveBreakglassOnCreateWhenNoPeerWorkflow(r.Context(), h.breakglassStore, req, def)
 	if err != nil {
@@ -137,6 +151,7 @@ func (h *Handler) handleCreateBreakglassRequest(w http.ResponseWriter, r *http.R
 		req = resp
 	}
 
+	metrics.EmitGrantForBreakglassRequest(h.cfg.TargetCluster, metrics.GrantStepRequest, req)
 	writeJSON(w, http.StatusCreated, req)
 }
 
@@ -237,21 +252,28 @@ func (h *Handler) handleActivateBreakglassRequest(w http.ResponseWriter, r *http
 		writeError(w, http.StatusNotFound, "not_found", "request not found")
 		return
 	}
+	emitActivate := func() {
+		metrics.EmitGrantForBreakglassRequest(h.cfg.TargetCluster, metrics.GrantStepActivate, req)
+	}
 	if req.Status != store.StatusActive {
+		emitActivate()
 		writeError(w, http.StatusConflict, "grant_not_active", "request grant is not active")
 		return
 	}
 	if req.Approval != store.WorkflowApprovalApproved {
+		emitActivate()
 		writeError(w, http.StatusConflict, "not_approved", "request approval is not approved")
 		return
 	}
 	operator, signerARN, sessionID := h.resolveIdentity(r)
 	taskID, _ := extractTaskIDFromSigner(signerARN)
 	if req.Operator != "" && operator != "" && req.Operator != operator {
+		emitActivate()
 		writeError(w, http.StatusForbidden, "operator_mismatch", "operator does not match request")
 		return
 	}
 	if req.TargetCluster != "" && h.cfg.TargetCluster != "" && req.TargetCluster != h.cfg.TargetCluster {
+		emitActivate()
 		writeError(w, http.StatusForbidden, "target_mismatch",
 			fmt.Sprintf("grant is for target %q; activate from a boundary session for that target (this deployment is %q)",
 				req.TargetCluster, h.cfg.TargetCluster))
@@ -260,6 +282,7 @@ func (h *Handler) handleActivateBreakglassRequest(w http.ResponseWriter, r *http
 	if req.GrantExpiresAt != "" {
 		exp, err := time.Parse(time.RFC3339Nano, req.GrantExpiresAt)
 		if err == nil && time.Now().After(exp) {
+			emitActivate()
 			writeError(w, http.StatusGone, "grant_expired", "grant has expired")
 			return
 		}
@@ -278,6 +301,7 @@ func (h *Handler) handleActivateBreakglassRequest(w http.ResponseWriter, r *http
 		remaining := time.Until(mustParseRFC3339(req.GrantExpiresAt))
 		if _, err := breakglass.CredentialDurationForGrant(def.Metadata.Scope, remaining); err != nil {
 			if writeBreakglassGrantTooShort(w, err) {
+				emitActivate()
 				return
 			}
 		}
@@ -286,6 +310,7 @@ func (h *Handler) handleActivateBreakglassRequest(w http.ResponseWriter, r *http
 			cluster, err := h.executor.BreakglassKubeActivate(r.Context(), req.RequestID, req.Profile)
 			if err != nil {
 				h.logger.Error("breakglass activate kube", "error", err)
+				emitActivate()
 				writeError(w, http.StatusInternalServerError, "provision_failed", "failed to provision break-glass kube access")
 				return
 			}
@@ -293,9 +318,11 @@ func (h *Handler) handleActivateBreakglassRequest(w http.ResponseWriter, r *http
 			token, exp, err := h.executor.IssueBreakglassKubeToken(r.Context(), req.RequestID, req.Profile, remaining)
 			if err != nil {
 				if writeBreakglassGrantTooShort(w, err) {
+					emitActivate()
 					return
 				}
 				h.logger.Error("breakglass issue kube token", "error", err, "request_id", req.RequestID)
+				emitActivate()
 				writeError(w, http.StatusInternalServerError, "provision_failed", "failed to issue break-glass kube token")
 				return
 			}
@@ -305,9 +332,11 @@ func (h *Handler) handleActivateBreakglassRequest(w http.ResponseWriter, r *http
 			creds, err := h.executor.AssumeBreakglassRole(r.Context(), req.RequestID, req.Profile, remaining)
 			if err != nil {
 				if writeBreakglassGrantTooShort(w, err) {
+					emitActivate()
 					return
 				}
 				h.logger.Error("breakglass activate aws", "error", err)
+				emitActivate()
 				writeError(w, http.StatusInternalServerError, "provision_failed", "failed to provision break-glass AWS access")
 				return
 			}
@@ -329,6 +358,7 @@ func (h *Handler) handleActivateBreakglassRequest(w http.ResponseWriter, r *http
 	if err := h.breakglassStore.AppendActivateEvent(r.Context(), id, ev); err != nil {
 		h.logger.Error("breakglass record activate", "error", err, "request_id", id)
 	}
+	emitActivate()
 	writeJSON(w, http.StatusOK, resp)
 	h.recordAudit(r, http.StatusOK, AuditActionBreakglassActivate, id,
 		withReason(req.Reason), withAuditPath(breakglassAuditPath(req.Profile, "activate")))

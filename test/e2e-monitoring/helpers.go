@@ -28,6 +28,9 @@ import (
 
 const emptyPayloadHash = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 
+// BreakglassMonitoringE2ESkip: ZOA PR can merge before seaplane deploys zoa.yaml BG rules/metrics.
+const BreakglassMonitoringE2ESkip = "break-glass monitoring e2e skipped until seaplane ships BG observability"
+
 // rhobsClient is a minimal SigV4-signing HTTP client for the RHOBS API
 // Gateway.  It signs every request with execute-api / us-east-1.
 type rhobsClient struct {
