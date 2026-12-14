@@ -8,7 +8,7 @@ Image: **`zoa-boundary`** (`Containerfile.boundary`). Konflux component **`rosa-
 - **Checksum-verified downloads** — `kubectl` (`.sha256` sidecar), Claude Code (`SHASUMS256.txt`), AWS CLI v2 (version pin + post-install version match — AWS does not publish per-version SHA256 sidecars).
 - **Architecture-aware binaries** — CI builds `linux/amd64` and `linux/arm64`; the AWS CLI download maps these to its `x86_64` and `aarch64` archive names, respectively.
 - **Non-root runtime** — user `sre` (uid 1000); ECS task definition sets `user: 1000`.
-- **ECS Exec** — `script` + `cat` from `util-linux` / coreutils; entrypoint fails closed if missing.
+- **ECS Exec** — `script` + `cat` required; entrypoint fails closed if missing. On HI base, `/usr/bin/script` is copied from a minimal UBI stage (`ecs-exec-script` in `Containerfile.boundary`).
 
 ## Shipped tools
 

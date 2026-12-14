@@ -7,11 +7,12 @@
 # all binaries are COPYed from builder stages. All external downloads
 # are checksum-verified.
 
-# Use versioned multi-arch tags, not per-architecture manifest digests.
-ARG BASE_IMAGE=registry.access.redhat.com/ubi9/ubi-minimal:9.9-1796881798
+ARG HI_GO_FIPS_BUILDER=registry.access.redhat.com/hi/go:latest-fips-builder@sha256:8226f070f19a5351e7ecf4e2b0af7642a818bd12d77b42c685292620d6fa71dd
+# ECS Exec transcripts: HI repos have no util-linux-script (needs libutempter). Copy from a minimal UBI stage only.
+ARG UBI9_MINIMAL_FOR_SCRIPT=registry.access.redhat.com/ubi9/ubi-minimal:9.9-1796881798
 
-# Use the same versioned multi-arch go-toolset tag as the other ZOA images.
-ARG BUILDER_IMAGE=registry.access.redhat.com/ubi9/go-toolset:1.27.4-1797222830
+ARG BUILDER_IMAGE=${HI_GO_FIPS_BUILDER}
+ARG BASE_IMAGE=${HI_GO_FIPS_BUILDER}
 
 # --------------------------------------------------------------------------
 # builder — Go build (zoa CLI)
@@ -30,8 +31,9 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 
+USER 0
 RUN git config --global --add safe.directory /workspace && \
-    ZOA_VERSION=$(grep '^VERSION ' Makefile | awk '{print $3}') && \
+    ZOA_VERSION=$(grep '^VERSION ' Makefile | sed -n 's/^VERSION[[:space:]]*=[[:space:]]*//p' | head -1) && \
     GIT_COMMIT=$(git rev-parse --short HEAD 2>/dev/null || echo "unknown") && \
     BUILD_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ) && \
     VERSION_PKG="github.com/openshift-online/rosa-seaplane-zoa/internal/version" && \
@@ -39,6 +41,16 @@ RUN git config --global --add safe.directory /workspace && \
     -buildvcs=false \
     -ldflags="-w -s -X ${VERSION_PKG}.Version=${ZOA_VERSION} -X ${VERSION_PKG}.GitCommit=${GIT_COMMIT} -X ${VERSION_PKG}.BuildDate=${BUILD_DATE}" \
     -o /workspace/zoa ./cmd/zoa/
+
+
+# --------------------------------------------------------------------------
+# ecs-exec-script — /usr/bin/script + libutempter (not installable on HI base)
+# --------------------------------------------------------------------------
+FROM ${UBI9_MINIMAL_FOR_SCRIPT} AS ecs-exec-script
+RUN microdnf install --assumeyes --nodocs util-linux \
+    && microdnf clean all \
+    && test -x /usr/bin/script \
+    && test -e /lib64/libutempter.so.0
 
 
 # --------------------------------------------------------------------------
@@ -51,7 +63,7 @@ ARG TARGETARCH=amd64
 # renovate: datasource=github-releases depName=kubernetes/kubernetes
 ARG KUBECTL_VERSION="v1.37.4"
 
-# ubi-minimal includes curl-minimal; do not install full curl (package conflict).
+# Builder base includes curl; downloads stay in this stage only.
 WORKDIR /tools
 
 RUN curl --silent --location --fail \
@@ -94,7 +106,7 @@ RUN case "${TARGETARCH}" in \
         --output awscli.zip \
     && unzip -q awscli.zip \
     && ./aws/install --install-dir /opt/aws-cli --bin-dir /opt/aws-bin \
-    && INSTALLED="$(/opt/aws-bin/aws --version | awk '{print $1}' | cut -d/ -f2)" \
+    && INSTALLED="$(/opt/aws-bin/aws --version 2>&1 | sed -n 's/^aws-cli\/\([0-9.]*\).*/\1/p')" \
     && if [ "${INSTALLED}" != "${AWS_CLI_VERSION}" ]; then \
          echo "ERROR: expected aws-cli/${AWS_CLI_VERSION}, got ${INSTALLED}" >&2; exit 1; \
        fi \
@@ -156,8 +168,6 @@ LABEL name="zoa-boundary" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${VCS_REF}"
 
-# util-linux: provides /usr/bin/script — required by ECS Exec for command
-# transcript upload to CloudWatch (AWS ECS Exec logging docs; cat is in coreutils).
 RUN microdnf install --assumeyes --nodocs \
         bash-completion \
         bind-utils \
@@ -167,10 +177,13 @@ RUN microdnf install --assumeyes --nodocs \
         shadow-utils \
         tar \
         gzip \
-        util-linux \
         vim-minimal \
     && microdnf clean all \
     && rm --recursive --force /var/cache/yum
+
+COPY --from=ecs-exec-script /usr/bin/script /usr/bin/script
+COPY --from=ecs-exec-script /lib64/libutempter.so.0 /lib64/libutempter.so.0
+RUN chmod 0755 /usr/bin/script
 
 COPY --from=builder /workspace/zoa /usr/local/bin/zoa
 COPY --from=tools /tools/kubectl /usr/local/bin/kubectl
