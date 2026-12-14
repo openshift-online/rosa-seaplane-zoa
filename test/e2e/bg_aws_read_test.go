@@ -39,12 +39,12 @@ var _ = Describe("zoa break-glass aws_read", Serial, func() {
 					targetID = ctx.TargetID
 				})
 
-				It("describes aws_read in the live catalog", Label("full"), func() {
+				It("describes aws_read in the live catalog", Label("smoke"), func() {
 					out := execBreakglassInBoundary(deployment, targetID, breakglassDescribeProfileScript("aws_read"), "5m")
 					assertBreakglassProfileDescribeFromExec(out, "aws_read")
 				})
 
-				It("activates aws_read with STS, eks list, and ec2 dry-run deny", Label("full"), func() {
+				It("activates aws_read with STS, eks list, and ec2 dry-run deny", Label("smoke"), func() {
 					execBreakglassInBoundary(deployment, targetID, breakglassProfileExecScript("aws_read", reasonValue, breakglassAWSReadBody()), "10m")
 					assertBreakglassPS1AfterActivate(deployment, targetID, "aws_read")
 				})

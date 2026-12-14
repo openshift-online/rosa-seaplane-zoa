@@ -58,7 +58,10 @@ Same **`eph`** gate as session plane (`skipUnlessBreakglassE2E`).
   `list`, `history` — API Lambda via `ZOA_API_URL` in the task). From the laptop: Access plane (session,
   deployments, targets) plus **`zoa audit`** closure in `bg_session_flow_test.go`. Conformance/skip still
   uses laptop `runZoa(…, "breakglass", "profiles")` to discover live profiles against the promoted image.
-- **`Label("full")`** for boundary specs: `bg_*_test.go` (per profile), `bg_catalog_test.go`, and
+- **`Label("smoke")`** on **`bg_kube_read_test.go`** and **`bg_aws_read_test.go`** (consumer
+  **`make test-e2e-smoke`**: in-boundary describe/request/activate on kube and aws read profiles —
+  feeds CloudWatch break-glass HTTP/`GrantCount` before monitoring smoke asserts BG metrics).
+- **`Label("full")`** for other boundary specs: remaining `bg_*_test.go`, `bg_catalog_test.go`, and
   `bg_session_flow_test.go` (**`Ordered` + `Serial`**: parallel grants/creds, list/history, peer-target
   deny, dedicated-task 409, audit). Scripts use the operator CLI path only (`request` → **`--wait`** (60s)
   → `activate` → `kubectl auth can-i` / `aws` probes) via `helpers_breakglass_test.go` and
@@ -91,7 +94,7 @@ follow-up work.
 
 ### Monitoring Suite Details
 
-**Smoke** (`make test-e2e-smoke`, functional and monitoring both use `--label-filter=smoke`): recording rules loaded in Thanos Ruler, alerting rules loaded, infrastructure metrics present, execution metrics from smoke TAs and Access session lifecycle, recording rule **values** that do not require boundary exec-script. **`Label("full")` only:** identity bridge metric/value checks (boundary `session start --exec-script` + in-task `zoa run`) and **ECS Container Insights `TaskCount`** for `*-zoa-boundary` (smoke `session start --no-connect` + immediate terminate leaves tasks too short-lived for CloudWatch CI to emit).
+**Smoke** (`make test-e2e-smoke`, functional and monitoring both use `--label-filter=smoke`): recording rules loaded in Thanos Ruler, alerting rules loaded, infrastructure metrics present, execution metrics from smoke TAs and Access session lifecycle, break-glass HTTP/`GrantCount` and `zoa:bg_*` values after smoke **`kube_read`** / **`aws_read`** boundary specs, recording rule **values** that do not require boundary exec-script except break-glass (above). **`Label("full")` only:** identity bridge metric/value checks (boundary `session start --exec-script` + in-task `zoa run`) and **ECS Container Insights `TaskCount`** for `*-zoa-boundary` (smoke `session start --no-connect` + immediate terminate leaves tasks too short-lived for CloudWatch CI to emit).
 
 **Full** (`make test-e2e`, monitoring runs without label filter): all smoke monitoring specs plus identity bridge raw metrics, `zoa:identity_bridge_hit_rate` recording rule values, boundary Container Insights TaskCount, and no critical alerts in `firing` state when those tests exist.
 
