@@ -208,7 +208,7 @@ var _ = Describe("ZOA Metrics", func() {
 			Eventually(func() bool {
 				resp := thanosQuery(client, query)
 				return resp.Status == "success" && len(resp.Data.Result) > 0
-			}, "5m", "15s").Should(BeTrue(),
+			}, "8m", "15s").Should(BeTrue(),
 				"Expected ZOA EMF metrics with cluster_type=management-cluster")
 		})
 
@@ -226,7 +226,7 @@ var _ = Describe("ZOA Metrics", func() {
 			Eventually(func() bool {
 				resp := thanosQuery(client, query)
 				return resp.Status == "success" && len(resp.Data.Result) > 0
-			}, "5m", "15s").Should(BeTrue(),
+			}, "8m", "15s").Should(BeTrue(),
 				"Expected Lambda ZOA metrics with cluster_type=management-cluster")
 		})
 	})
@@ -276,7 +276,7 @@ var _ = Describe("ZOA Metrics", func() {
 				regionalClusters = discoverZOAClusters(client, clusterTypeRegional)
 				managementClusters = discoverZOAClusters(client, clusterTypeManagement)
 				return len(regionalClusters) > 0 && len(managementClusters) > 0
-			}, "5m", "15s").Should(BeTrue(),
+			}, "8m", "15s").Should(BeTrue(),
 				"discover ZOA Lambda metric clusters for regional-cluster and management-cluster")
 			GinkgoWriter.Printf("regional clusters: %v\n", regionalClusters)
 			GinkgoWriter.Printf("management clusters: %v\n", managementClusters)

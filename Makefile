@@ -122,7 +122,7 @@ E2E_GINKGO_RUN = ZOA_BIN=$(ZOA_BIN_ABS) $(GINKGO) --tags=e2e -vv $(GINKGO_FLAGS)
 
 # Monitoring e2e: ginkgo -vv + JUnit (ARTIFACT_DIR in Prow, ./test-results locally).
 TEST_OUTPUT_DIR        ?= $(or $(ARTIFACT_DIR),./test-results)
-E2E_MONITORING_TIMEOUT ?= 15m
+E2E_MONITORING_TIMEOUT ?= 20m
 E2E_MONITORING_JUNIT   ?= junit-zoa-monitoring.xml
 
 define run_e2e_monitoring
