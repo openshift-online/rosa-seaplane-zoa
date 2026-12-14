@@ -46,7 +46,6 @@ var _ = Describe("ZOA Recording Rules", func() {
 	for _, rule := range zoaRecordingRulesBreakglass {
 		rule := rule
 		It("should have "+rule+" loaded in Thanos Ruler", Label("smoke"), func() {
-			Skip(BreakglassMonitoringE2ESkip)
 			Eventually(func() bool {
 				return hasRule(client, "record", rule)
 			}, "5m", "15s").Should(BeTrue(),

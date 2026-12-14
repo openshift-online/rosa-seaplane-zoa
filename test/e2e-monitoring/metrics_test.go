@@ -121,7 +121,6 @@ var _ = Describe("ZOA Metrics", func() {
 		})
 
 		It("should have break-glass HTTP route metrics", Label("smoke"), func() {
-			Skip(BreakglassMonitoringE2ESkip)
 			query := `count(aws_zoa_http_request_count_sum{dimension_RouteTemplate=~".*breakglass.*"}) > 0`
 			Eventually(func() bool {
 				resp := thanosQuery(client, query)
@@ -131,7 +130,6 @@ var _ = Describe("ZOA Metrics", func() {
 		})
 
 		It("should have break-glass create route on normalized template", Label("smoke"), func() {
-			Skip(BreakglassMonitoringE2ESkip)
 			query := `count(aws_zoa_http_request_count_sum{dimension_RouteTemplate="POST /api/v0/breakglass/{profile}/requests"}) > 0`
 			Eventually(func() bool {
 				resp := thanosQuery(client, query)
@@ -141,7 +139,6 @@ var _ = Describe("ZOA Metrics", func() {
 		})
 
 		It("should have break-glass activate route on normalized template", Label("smoke"), func() {
-			Skip(BreakglassMonitoringE2ESkip)
 			query := `count(aws_zoa_http_request_count_sum{dimension_RouteTemplate="POST /api/v0/breakglass/requests/{id}/activate"}) > 0`
 			Eventually(func() bool {
 				resp := thanosQuery(client, query)
@@ -151,7 +148,6 @@ var _ = Describe("ZOA Metrics", func() {
 		})
 
 		It("should have grant count metrics after break-glass traffic", Label("smoke"), func() {
-			Skip(BreakglassMonitoringE2ESkip)
 			query := `count(aws_zoa_grant_count_sum{dimension_Step=~"request|activate"}) > 0`
 			Eventually(func() bool {
 				resp := thanosQuery(client, query)
@@ -334,11 +330,9 @@ var _ = Describe("ZOA Metrics", func() {
 		for _, rule := range ruleNamesSmokeBreakglass {
 			rule := rule
 			It("should have "+rule+" on every regional cluster", Label("smoke"), func() {
-				Skip(BreakglassMonitoringE2ESkip)
 				assertRuleOnAllClusters(rule, regionalClusters, "regional")
 			})
 			It("should have "+rule+" on every management cluster", Label("smoke"), func() {
-				Skip(BreakglassMonitoringE2ESkip)
 				assertRuleOnAllClusters(rule, managementClusters, "management")
 			})
 		}
