@@ -54,32 +54,18 @@ func (h *Handler) handleDescribeBreakglassProfile(w http.ResponseWriter, r *http
 }
 
 type breakglassCreateRequest struct {
-	Profile string `json:"profile"`
-	Reason  string `json:"reason"`
+	Reason string `json:"reason"`
 }
 
-// handleCreateBreakglassRequestLegacy serves POST …/breakglass/requests (profile in JSON body).
-// zoa:cleanup remove with route registration after CLI uses profile-in-path.
-func (h *Handler) handleCreateBreakglassRequestLegacy(w http.ResponseWriter, r *http.Request) {
-	h.createBreakglassRequest(w, r, "")
-}
-
-func (h *Handler) handleCreateBreakglassRequestWithProfile(w http.ResponseWriter, r *http.Request) {
-	h.createBreakglassRequest(w, r, strings.TrimSpace(r.PathValue("profile")))
-}
-
-func (h *Handler) createBreakglassRequest(w http.ResponseWriter, r *http.Request, profileFromPath string) {
+func (h *Handler) handleCreateBreakglassRequest(w http.ResponseWriter, r *http.Request) {
+	profile := strings.TrimSpace(r.PathValue("profile"))
+	if profile == "" {
+		writeError(w, http.StatusBadRequest, "invalid_request", "profile is required")
+		return
+	}
 	var body breakglassCreateRequest
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_request", "invalid JSON body")
-		return
-	}
-	profile := profileFromPath
-	if profile == "" {
-		profile = strings.TrimSpace(body.Profile)
-	}
-	if profile == "" {
-		writeError(w, http.StatusBadRequest, "invalid_request", "profile is required")
 		return
 	}
 	reasonValue, err := reason.Require(body.Reason)

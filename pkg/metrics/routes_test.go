@@ -20,7 +20,6 @@ func TestNormalizeRoute_WhenKnownPaths_ItShouldReturnStableTemplates(t *testing.
 		{"GET", "/api/v0/breakglass/profiles", "GET /api/v0/breakglass/profiles"},
 		{"GET", "/api/v0/breakglass/profiles/kube_read", "GET /api/v0/breakglass/profiles/{profile}"},
 		{"POST", "/api/v0/breakglass/kube_read/requests", "POST /api/v0/breakglass/{profile}/requests"},
-		{"POST", "/api/v0/breakglass/requests", "POST /api/v0/breakglass/{profile}/requests"},
 		{"GET", "/api/v0/breakglass/requests", "GET /api/v0/breakglass/requests"},
 		{"GET", "/api/v0/breakglass/requests/550e8400-e29b-41d4-a716-446655440000", "GET /api/v0/breakglass/requests/{id}"},
 		{"POST", "/api/v0/breakglass/requests/550e8400-e29b-41d4-a716-446655440000/activate", "POST /api/v0/breakglass/requests/{id}/activate"},
