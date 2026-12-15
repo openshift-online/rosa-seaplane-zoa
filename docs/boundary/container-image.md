@@ -8,7 +8,25 @@ Image: **`zoa-boundary`** (`Containerfile.boundary`). Konflux component **`rosa-
 - **Checksum-verified downloads** — `kubectl` (`.sha256` sidecar), Claude Code (`SHASUMS256.txt`), AWS CLI v2 (version pin + post-install version match — AWS does not publish per-version SHA256 sidecars).
 - **Architecture-aware binaries** — CI builds `linux/amd64` and `linux/arm64`; the AWS CLI download maps these to its `x86_64` and `aarch64` archive names, respectively.
 - **Non-root runtime** — user `sre` (uid 1000); ECS task definition sets `user: 1000`.
-- **ECS Exec** — `script` + `cat` required; entrypoint fails closed if missing. On HI base, `/usr/bin/script` is copied from a minimal UBI stage (`ecs-exec-script` in `Containerfile.boundary`).
+- **ECS Exec** — `script` + `cat` from `util-linux` / coreutils; entrypoint fails closed if missing ([session logging](session-logging.md#platform-requirements-why-the-image-matters)).
+
+## Base image (UBI for boundary; HI for lambda and runner)
+
+Red Hat [Hardened Images / Hummingbird](https://source.redhat.com/groups/public/container-tools/2019683) target **minimal, production microservices** (distroless or near-distroless runtimes, fixed dependencies). **UBI** is the recommended base when you need a **shell, `microdnf`/`dnf`, and RPM installs** — interactive debugging, dynamic builds, and toolbox-style images. See [Discover Red Hat Hardened Images — Table 1](https://docs.redhat.com/en/documentation/red_hat_hardened_images/1-latest/discover-evaluate_red_hat_hardened_images_overview) and [UBI vs Hardened Images](https://developers.redhat.com/articles/2026/06/29/red-hat-ubi-vs-red-hat-hardened-images-how-to-choose).
+
+**`zoa-boundary`** is an **SRE toolbox** (ECS Exec shell, operators, multiple CLIs, `microdnf` packages, checksum-verified downloads at image build). That profile matches **UBI**, not a shipped `hi/*` runtime. **`zoa-lambda`** and **`zoa-runner`** are single-process Go services and use **`hi/go:latest-fips-builder`** + **`hi/go:latest-fips`**.
+
+| Red Hat guidance (Table 1) | Hardened Images | UBI | ZOA |
+| -------------------------- | --------------- | --- | --- |
+| Typical use case           | Production microservices, static workloads | General deploy, **interactive debugging**, **dynamic builds** | HI: lambda, runner. **UBI: boundary** |
+| Package manager at runtime | No              | `dnf` / `microdnf` | Boundary installs `util-linux`, `jq`, … via `microdnf` |
+| Attack surface             | Minimal         | Standard utilities included | Boundary needs those utilities by design |
+
+**UBI is the chosen base** for boundary given Red Hat’s toolbox guidance and the RPM/`microdnf` layout in `Containerfile.boundary`.
+
+[ECS Exec](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-exec.html) logging needs **`/usr/bin/script`** and **`cat`** in the running task; the image installs `script` via the **`util-linux`** RPM on UBI. Building boundary on `hi/go` fips-builder (as used for lambda/runner) failed in practice because **`util-linux-script`** could not be installed there (**`libutempter`** missing from public `hi/*` RPM repos). Other incompatibilities on an `hi/*` final image are possible and are not exhaustively listed here.
+
+Before merging a change that moves boundary to `hi/*`, rebuild the image and run **`make test-e2e`** (ECS Exec and in-task flows — see [e2e-testing.md](../e2e-testing.md)). **`make test`** and **`make test-shell`** do not run the boundary container in AWS.
 
 ## Shipped tools
 
