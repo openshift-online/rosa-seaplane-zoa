@@ -1,4 +1,4 @@
-FROM registry.access.redhat.com/ubi9/go-toolset:1.27.4-1797222830 AS builder
+FROM registry.access.redhat.com/hi/go:latest-fips-builder@sha256:8226f070f19a5351e7ecf4e2b0af7642a818bd12d77b42c685292620d6fa71dd AS builder
 ARG TARGETOS=linux
 ARG TARGETARCH=amd64
 USER 0
@@ -12,8 +12,9 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 
+USER 0
 RUN git config --global --add safe.directory /workspace && \
-    ZOA_VERSION=$(grep '^VERSION ' Makefile | awk '{print $3}') && \
+    ZOA_VERSION=$(grep '^VERSION ' Makefile | sed -n 's/^VERSION[[:space:]]*=[[:space:]]*//p' | head -1) && \
     GIT_COMMIT=$(git rev-parse --short HEAD 2>/dev/null || echo "unknown") && \
     BUILD_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ) && \
     VERSION_PKG="github.com/openshift-online/rosa-seaplane-zoa/internal/version" && \
@@ -22,7 +23,7 @@ RUN git config --global --add safe.directory /workspace && \
     -ldflags="-w -s -X ${VERSION_PKG}.Version=${ZOA_VERSION} -X ${VERSION_PKG}.GitCommit=${GIT_COMMIT} -X ${VERSION_PKG}.BuildDate=${BUILD_DATE}" \
     -o /workspace/zoa-lambda ./cmd/zoa-lambda/
 
-FROM registry.access.redhat.com/ubi9/ubi-minimal:9.9-1796881798
+FROM registry.access.redhat.com/hi/go:latest-fips@sha256:b0856f40b8b34a5289830bddfa61c9bbbaf29e798086bda45a864ceee380e25d
 
 ARG VERSION=0.0.1
 ARG RELEASE=1

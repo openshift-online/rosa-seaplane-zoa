@@ -6,6 +6,15 @@
 # SECURITY: No curl, wget, or download tools in the final image —
 # all binaries are COPYed from builder stages. All external downloads
 # are checksum-verified.
+#
+# BASE IMAGE (UBI, not Red Hat Hardened / Hummingbird Images for the shipped stage):
+#   HI targets minimal, production microservices (distroless or near-distroless runtimes).
+#   This image is an interactive SRE toolbox: shells, microdnf, many RPMs, build-time
+#   downloads — the UBI column in Red Hat's HI vs UBI guidance, not the HI column.
+#   See docs/boundary/container-image.md (base image) before migrating final stages to hi/*.
+#   ECS Exec needs /usr/bin/script (util-linux on UBI). hi/go builder lacked util-linux-script
+#   (libutempter); other hi/* gaps may exist. Any hi/* base change: rebuild + make test-e2e.
+#   AWS: https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-exec.html
 
 # Use versioned multi-arch tags, not per-architecture manifest digests.
 ARG BASE_IMAGE=registry.access.redhat.com/ubi9/ubi-minimal:9.9-1796881798

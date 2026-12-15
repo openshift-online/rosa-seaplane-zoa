@@ -14,7 +14,7 @@ For local builds before Konflux merges: `make images-push` publishes all three i
 
 The `zoa` CLI is built into the `zoa-runner` image and released via `.github/workflows/release-cli.yml` — no separate Konflux component.
 
-Components `rosa-seaplane-zoa-lambda`, `rosa-seaplane-zoa-runner`, and `rosa-seaplane-zoa-boundary` share the Konflux application above, Enterprise Contract policy (`app-interface-standard`), and the same ROSA release admission. All three images use UBI9 bases and build for `linux/x86_64` and `linux/arm64`. Boundary uses versioned multi-architecture UBI tags rather than architecture-specific manifest digests. Boundary is not a hermetic build: the image downloads kubectl, the AWS CLI, and Claude Code at build time.
+Components `rosa-seaplane-zoa-lambda`, `rosa-seaplane-zoa-runner`, and `rosa-seaplane-zoa-boundary` share the Konflux application above, Enterprise Contract policy (`app-interface-standard`), and the same ROSA release admission. **Lambda and runner** use [Hummingbird Images](https://source.redhat.com/groups/public/container-tools/2019683) (`hi/go:latest-fips-builder` compile, `hi/go:latest-fips` runtime) with pinned digests; **boundary** uses **UBI9** (`ubi-minimal`, `go-toolset`) — [why](boundary/container-image.md#base-image-ubi-for-boundary-hi-for-lambda-and-runner). All three build for `linux/x86_64` and `linux/arm64`. Boundary is not a hermetic build: the image downloads kubectl, the AWS CLI, and Claude Code at build time.
 
 ## Pipelines
 
@@ -30,12 +30,13 @@ Konflux **Mintmaker** reads [`renovate.json`](../renovate.json) on a schedule an
 
 | What                                 | How it is updated                                                                                                                                                                                        |
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| UBI / go-toolset **base image tags** | `dockerfile` manager on `Containerfile*` (`ARG BASE_IMAGE`, `BUILDER_IMAGE`, `FROM …`)                                                                                                                   |
+| HI **base image digests** (`hi/go:latest-fips`, `latest-fips-builder`) | `dockerfile` manager on `Containerfile`, `Containerfile.runner` (`ARG BASE_IMAGE`, `BUILDER_IMAGE`, `FROM …`)                                                                                            |
+| UBI **tags** (`ubi-minimal`, `go-toolset` on boundary only)        | `dockerfile` manager on `Containerfile.boundary` (`ARG BASE_IMAGE`, `BUILDER_IMAGE`, `FROM …`)                                                                                                           |
 | **Go modules**                       | `gomod` manager                                                                                                                                                                                          |
 | **Tekton** refs                      | `tekton` manager on `.tekton/`                                                                                                                                                                           |
 | **kubectl** in boundary              | `custom.regex` on `Containerfile.boundary` (`KUBECTL_VERSION`)                                                                                                                                           |
 | **Claude Code** in boundary          | `custom.regex` on `Containerfile.boundary` (`CLAUDE_CODE_VERSION`, release tags without `v` prefix)                                                                                                      |
 | **AWS CLI v2**                       | `custom.regex` on `Containerfile.boundary` (`AWS_CLI_VERSION`). `aws/aws-cli` stable versions are git tags, so the datasource is `github-tags` (not GitHub Releases), and only `x.y.z` tags are accepted |
-| **jq / vim / …** RPMs                | Ride along when **ubi-minimal** digest updates                                                                                                                                                           |
+| **jq / vim / util-linux / …** on boundary | Ride along when **UBI** `ubi-minimal` digest updates on `Containerfile.boundary`                                                                                                                                                    |
 
 Patch, minor, and digest bumps of those boundary pins are grouped with other Containerfile updates and automerge when Prow and Konflux pass. Major bumps stay for manual review. `jq` and the other UBI packages have no separate pin.
