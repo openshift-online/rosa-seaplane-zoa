@@ -20,7 +20,6 @@ var _ = Describe("zoa targets", func() {
 			)
 
 			BeforeEach(func() {
-				skipUnlessSessionE2E()
 				ctx, err := resolveSessionE2EContext(tgt.TargetType)
 				Expect(err).NotTo(HaveOccurred())
 				deployment = ctx.Deployment

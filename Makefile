@@ -160,11 +160,8 @@ test-e2e: build $(GINKGO)
 	$(call run_e2e_monitoring,)
 
 # test-e2e-smoke runs only specs with Label("smoke") — fast path for rosa-seaplane/-api presubmits.
-# Includes core TA checks and Access laptop session specs (deployments, targets, session lifecycle when eph).
-# Break-glass kube_read/aws_read in-boundary specs are smoke; other boundary exec-script e2e is full-only.
+# Includes core TA checks, Access laptop session specs, and break-glass kube_read/aws_read smoke.
 # Monitoring smoke excludes Label("full") specs (identity bridge + boundary CI TaskCount need exec-script / RUNNING tasks).
-# Session-dependent smoke metrics (Access HTTP, boundary ECS, zoa:access_availability) also skip
-# when ZOA_DEPLOYMENT_NAME does not contain "eph" — same gate as session-plane CLI e2e.
 test-e2e-smoke: build $(GINKGO)
 	$(call run_e2e_parallel,--timeout=8m --label-filter=smoke)
 	@echo ""; echo "=== ZOA Monitoring E2E (smoke) ==="

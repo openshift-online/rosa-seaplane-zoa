@@ -11,8 +11,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/onsi/ginkgo/v2"
-
 	"github.com/openshift-online/rosa-seaplane-zoa/test/sessionplane"
 )
 
@@ -48,16 +46,6 @@ func e2ePathWithSessionManagerPlugin() string {
 // zoaDeploymentName returns ZOA_DEPLOYMENT_NAME (required for every e2e run).
 func zoaDeploymentName() string {
 	return sessionplane.ZoaDeploymentName()
-}
-
-func sessionE2EEnabled() bool {
-	return sessionplane.SessionE2EEnabled()
-}
-
-func skipUnlessSessionE2E() {
-	if !sessionE2EEnabled() {
-		ginkgo.Skip(sessionplane.SessionE2ESkipMessage)
-	}
 }
 
 // sessionE2EContext holds deployment and target_id for this RC/MC worker.

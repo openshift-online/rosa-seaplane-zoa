@@ -1,7 +1,6 @@
 //go:build e2e
 
 // Boundary exec-script: operator path inside the task (session start|join --exec-script).
-// Gated by skipUnlessSessionE2E() (helpers_session_test.go).
 
 package e2e
 
@@ -147,27 +146,13 @@ var _ = Describe("zoa session exec", Serial, func() {
 				compoundID     string
 				rawID          string
 				boundaryExecID string
-				sessionReady   bool
 			)
 
 			BeforeAll(func() {
-				if !sessionE2EEnabled() {
-					return
-				}
 				ctx, err := resolveSessionE2EContext(tgt.TargetType)
-				if err != nil {
-					return
-				}
+				Expect(err).NotTo(HaveOccurred())
 				deployment = ctx.Deployment
 				targetID = ctx.TargetID
-				sessionReady = true
-			})
-
-			BeforeEach(func() {
-				skipUnlessSessionE2E()
-				if !sessionReady {
-					Skip("session deployment not resolved")
-				}
 			})
 
 			It("runs operator-path checks via session start --exec-script (automation path)", func() {
@@ -252,7 +237,6 @@ var _ = Describe("zoa session exec script failures", func() {
 		tgt := tgt
 
 		It("fails when join --exec-script script exits non-zero", func() {
-			skipUnlessSessionE2E()
 			ctx, err := resolveSessionE2EContext(tgt.TargetType)
 			Expect(err).NotTo(HaveOccurred())
 			dep := ctx.Deployment

@@ -36,7 +36,6 @@ var _ = Describe("zoa break-glass session flow", Ordered, Serial, func() {
 			})
 
 			BeforeEach(func() {
-				skipUnlessBreakglassE2E()
 				skipUnlessLiveProfile(tgt, "kube_read")
 				skipUnlessLiveProfile(tgt, "aws_read")
 				ctx, err := resolveSessionE2EContext(tgt.TargetType)
