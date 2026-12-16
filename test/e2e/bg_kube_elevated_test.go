@@ -26,7 +26,6 @@ var _ = Describe("zoa break-glass kube_elevated", Serial, func() {
 				var deployment, targetID string
 
 				BeforeEach(func() {
-					skipUnlessBreakglassE2E()
 					ctx, err := resolveSessionE2EContext(tgt.TargetType)
 					Expect(err).NotTo(HaveOccurred())
 					deployment = ctx.Deployment

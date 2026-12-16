@@ -1,7 +1,6 @@
 //go:build e2e
 
 // Session lifecycle e2e (central profile): validation and --no-connect lifecycle without ECS Exec.
-// Gated by skipUnlessSessionE2E() (helpers_session_test.go).
 
 package e2e
 
@@ -24,7 +23,6 @@ var _ = Describe("zoa session validation", func() {
 			)
 
 			BeforeEach(func() {
-				skipUnlessSessionE2E()
 				ctx, err := resolveSessionE2EContext(tgt.TargetType)
 				Expect(err).NotTo(HaveOccurred())
 				deployment = ctx.Deployment
@@ -83,27 +81,13 @@ var _ = Describe("zoa session", Serial, func() {
 				compoundID      string
 				rawID           string
 				sessionOperator string
-				sessionReady    bool
 			)
 
 			BeforeAll(func() {
-				if !sessionE2EEnabled() {
-					return
-				}
 				ctx, err := resolveSessionE2EContext(tgt.TargetType)
-				if err != nil {
-					return
-				}
+				Expect(err).NotTo(HaveOccurred())
 				deployment = ctx.Deployment
 				targetID = ctx.TargetID
-				sessionReady = true
-			})
-
-			BeforeEach(func() {
-				skipUnlessSessionE2E()
-				if !sessionReady {
-					Skip("session deployment not resolved")
-				}
 			})
 
 			It("starts a boundary session without ECS Exec", Label("smoke"), func() {

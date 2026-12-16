@@ -37,10 +37,6 @@ const (
 
 var liveProfileSetCache sync.Map // key: targetType|apiURL → map[string]bool
 
-func skipUnlessBreakglassE2E() {
-	skipUnlessSessionE2E()
-}
-
 // skipUnlessLiveProfile skips when the deployed Lambda does not register the profile yet.
 // Conformance still requires a bg_* file once the profile is live; skip avoids failing
 // full suite when pkg/breakglass is ahead of the promoted image.

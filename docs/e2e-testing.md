@@ -10,7 +10,7 @@ ZOA has two independent test suites that compose via Makefile targets:
 
 | Suite          | Path                   | What it validates                                                                               | Requires                                                                                                                                                                   |
 | -------------- | ---------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Functional** | `test/e2e/`            | ZOA CLI, Trusted Actions, session plane e2e (per RC/MC worker), executor, RBAC, cooldown, audit | `ZOA_RC_API_URL` and/or `ZOA_MC_API_URL`; **`ZOA_DEPLOYMENT_NAME`** (required); session specs when name contains `eph` + `ZOA_CENTRAL_AWS_PROFILE` (default `rrp-central`) |
+| **Functional** | `test/e2e/`            | ZOA CLI, Trusted Actions, session plane e2e (per RC/MC worker), executor, RBAC, cooldown, audit | `ZOA_RC_API_URL` and/or `ZOA_MC_API_URL`; **`ZOA_DEPLOYMENT_NAME`** (required); **`ZOA_CENTRAL_AWS_PROFILE`** (default `rrp-central`) for Access/session and in-boundary break-glass |
 | **Monitoring** | `test/e2e-monitoring/` | Observability pipeline — metrics in Thanos, recording rules, alerts                             | `RHOBS_API_URL` (required)                                                                                                                                                 |
 
 Both suites use **Ginkgo labels** to choose which specs a Makefile target runs:
@@ -43,7 +43,7 @@ functional tests only.
 reads, `rollout_restart` dry-run, one async `--wait`. These run on consumer PRs (smoke filter)
 and again as part of the full functional suite.
 
-**Session plane e2e** (in `test/e2e/`, **`ZOA_DEPLOYMENT_NAME` contains `eph`** until int/stage has **`rrp-central`**):
+**Session plane e2e** (in `test/e2e/`, requires **`ZOA_DEPLOYMENT_NAME`** + central profile):
 
 - **`Label("smoke")`** (consumer **`make test-e2e-smoke`**, **8m** per RC/MC worker): **`zoa deployments`**, **`zoa targets`**, session CLI validation, **`session start --no-connect`** lifecycle (list, history, terminate, list terminated).
 - **Full functional only** (**`make test-e2e`**, **30m** per worker): boundary **`start|join --exec-script`** (Exec, **`claude -p`**, **`zoa run`** with **`operator`/`session_id` bridge checks**, MOTD/PS1/reason/exit hints, **`exec_session_ids`**, **`zoa get`**) and the exec-script failure path. TA-plane specs assert **`session_id` absent** on direct **`zoa run`** / **`zoa get`** (worker profile, not boundary).
@@ -52,12 +52,10 @@ See [Access boundary sessions](#access-boundary-sessions-zoa-access-e2e).
 
 ### Break-glass e2e
 
-Same **`eph`** gate as session plane (`skipUnlessBreakglassE2E`).
-
 - **In-boundary only** for `zoa breakglass` (`profiles`, `describe`, `request`, `get`, `activate`,
   `list`, `history` — API Lambda via `ZOA_API_URL` in the task). From the laptop: Access plane (session,
-  deployments, targets) plus **`zoa audit`** closure in `bg_session_flow_test.go`. Conformance/skip still
-  uses laptop `runZoa(…, "breakglass", "profiles")` to discover live profiles against the promoted image.
+  deployments, targets) plus **`zoa audit`** closure in `bg_session_flow_test.go`. Conformance uses laptop
+  `runZoa(…, "breakglass", "profiles")` to discover live profiles against the promoted image.
 - **`Label("smoke")`** on **`bg_kube_read_test.go`** and **`bg_aws_read_test.go`** (consumer
   **`make test-e2e-smoke`**: in-boundary describe/request/activate on kube and aws read profiles —
   feeds CloudWatch break-glass HTTP/`GrantCount` before monitoring smoke asserts BG metrics).
@@ -429,7 +427,7 @@ This ensures:
 | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `make ephemeral-zoa-e2e ID=...` (from `rosa-seaplane`) | Automatic — `ephemeral-env.sh` maps your host profiles → `rrp-rc`/`rrp-mc` inside the container                                                      |
 | `make test-e2e` (from this repo directly)              | Manual — set `ZOA_RC_AWS_PROFILE=rrp-regional-dev` and `ZOA_MC_AWS_PROFILE=rrp-management-dev`                                                       |
-| CI (`nightly-ephemeral`, `on-demand-e2e`)              | Automatic — Vault `aws_config` includes `rrp-central`, `rrp-rc`, and `rrp-mc`; today's Lambda e2e uses only `rrp-rc`/`rrp-mc` (direct Function URLs) |
+| CI (Prow — ephemeral, integration, stage)              | Automatic — mounted `aws_config` includes **`rrp-central`**, **`rrp-rc`**, and **`rrp-mc`**; Access/session e2e uses central; TA e2e uses RC/MC Lambda URLs |
 
 ### Access boundary sessions (ZOA Access e2e)
 
@@ -441,7 +439,7 @@ into the boundary, run tooling and **`zoa run`** against the session cluster, re
 audit trail Access can list.
 
 Implementation detail lives in **`test/e2e/`** (spec names and scripts). This section covers **intent**,
-**when tests run**, **exec-script harness markers**, and **how to extend** coverage without duplicating the suite.
+**requirements**, **exec-script harness markers**, and **how to extend** coverage without duplicating the suite.
 
 #### What we are trying to prove
 
@@ -460,21 +458,20 @@ Each parallel Ginkgo worker (RC vs MC) runs the same stories against its target 
 still “SRE inside the boundary task.” Session id format and CLI output for automation are in
 [CLI reference](reference/cli-reference.md#session-join) and [operator workflow](guides/operator-workflow.md).
 
-#### When these specs run
+#### Requirements
 
-| Gate                                     | Behavior                                                                                                                    |
-| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| **`ZOA_CENTRAL_AWS_PROFILE`**            | Default **`rrp-central`** — Access/session commands, not RC/MC Lambda URLs.                                                 |
-| **`ZOA_DEPLOYMENT_NAME` contains `eph`** | Temporary skip outside ephemeral CI until int/stage ship central **`aws_config`**.                                          |
-| **`session-manager-plugin` on `PATH`**   | Required for exec-script; consumer CI image installs the plugin under `/usr/local/sessionmanagerplugin/bin`.                |
-| **CI ephemeral invoker**                 | Central role **`ci`** must be trusted (Terraform **`ci=true`** on render).                                                  |
-| **Ordering**                             | Exec (full): per target, ordered start → join → list → get → terminate. Laptop session specs ordered within their Describe. |
+| Requirement                            | Behavior                                                                                                                    |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| **`ZOA_CENTRAL_AWS_PROFILE`**          | Default **`rrp-central`** — Access/session commands, not RC/MC Lambda URLs.                                                 |
+| **`ZOA_DEPLOYMENT_NAME`**              | Required for session plane and in-boundary break-glass (`test/sessionplane`).                                               |
+| **`session-manager-plugin` on `PATH`** | Required for exec-script; consumer CI image installs the plugin under `/usr/local/sessionmanagerplugin/bin`.                |
+| **Prow `aws_config`**                  | Includes **`rrp-central`** for Access; standing-env secrets are maintained via GSM (`update-sm-creds.sh` in `rosa-seaplane-internal`). |
+| **Ordering**                           | Exec (full): per target, ordered start → join → list → get → terminate. Laptop session specs ordered within their Describe. |
 
 Exec script chain (**full functional only**): **`start --exec-script`** → **`join --exec-script`** → **`session list`**
 (two exec ids) → **`zoa get`** → **`terminate`**. Tests use CLI **`--exec-script-timeout`** **`5m`** / **`2m`**
-(start vs reconnect). Suite ceilings: **`make test-e2e-smoke`** **8m**; full functional was just under **~10m** per RC/MC
-worker before break-glass **`Label("full")`** specs and is **~18m** with them — Makefile **`test-e2e`** /
-**`test-e2e-zoa`** ginkgo **`--timeout`** is **30m** for slow CI headroom.
+(start vs reconnect). Per-worker ginkgo timeouts: **`make test-e2e-smoke`** **8m**, full functional **~18m**; Makefile
+**`test-e2e`** / **`test-e2e-zoa`** use **30m** for CI headroom.
 
 #### Why harness markers exist (`__ZOA_E2E_*__`)
 
@@ -505,7 +502,6 @@ plugin text.
   as the rest of functional e2e).
 - **Laptop-only** checks do not need boundary Exec; **in-boundary** checks extend the exec-script operator
   script or a small reconnect script.
-- Keep the **`eph`** deployment-name gate until standing env CI has central credentials.
 - Use harness markers sparingly — only to anchor JSON in noisy exec-script stdout.
 
 Functional suite overview for TA depth stays in [Functional Suite Details](#functional-suite-details)
@@ -536,7 +532,7 @@ the deep suite runs against the PR's own code and images.
 Their `nightly-ephemeral`, `on-demand-e2e`, and `rosa-regionality-compatibility-e2e` jobs call
 `rosa-seaplane/ci/e2e-tests.sh`, which clones `rosa-seaplane-zoa@main` and runs:
 
-- PRs (`JOB_TYPE=presubmit`): `make test-e2e-smoke` (smoke TA + Access laptop session specs when `eph`; **no** boundary Exec script)
+- PRs (`JOB_TYPE=presubmit`): `make test-e2e-smoke` (smoke TA + Access laptop session specs + break-glass read smoke; **no** boundary Exec script)
 - Nightlies (`JOB_TYPE=periodic`): `make test-e2e` (full functional + monitoring — includes boundary Exec script and all smoke specs)
 
 These jobs always test against whatever image tags are pinned in `rosa-seaplane` — they never
