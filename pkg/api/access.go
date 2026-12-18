@@ -393,26 +393,13 @@ func (h *AccessHandler) handleSessionList(w http.ResponseWriter, r *http.Request
 		filter.Target = &v
 	}
 
-	if sessionListSelfService(q) {
-		if q.Get("operator") != "" {
-			writeError(w, http.StatusBadRequest, "invalid_query", "operator filter is not allowed with mine=true")
-			return
-		}
-		username, _, err := ExtractSREIdentity(operatorARN)
-		if err != nil {
-			writeError(w, http.StatusBadRequest, "invalid_identity", "cannot extract SRE identity")
-			return
-		}
-		if username == "" {
-			writeError(w, http.StatusBadRequest, "invalid_identity", "cannot extract SRE identity")
-			return
-		}
-		filter.Operator = &username
-	} else if v := q.Get("operator"); v != "" {
-		filter.Operator = &v
+	opPtr, ok := applyAccessMineOperatorFilter(w, q, operatorARN)
+	if !ok {
+		return
 	}
+	filter.Operator = opPtr
 
-	// Time filters — same as `zoa runs` (since/until with flexible formats).
+	// Time filters — same as `zoa action history` (since/until with flexible formats).
 	if v := q.Get("since"); v != "" {
 		if t, err := parseTimeValue(v); err == nil {
 			filter.Since = &t
@@ -434,7 +421,7 @@ func (h *AccessHandler) handleSessionList(w http.ResponseWriter, r *http.Request
 	}
 	filter.Limit = limit
 
-	// Use ListAll (date-bucket-index) — same as `zoa runs`. CLI defaults to
+	// Use ListAll (date-bucket-index) — same as `zoa action history`. CLI defaults to
 	// --since 24h to keep queries bounded.
 	sessions, err := h.sessionStore.ListAll(ctx, filter)
 	if err != nil {
@@ -444,7 +431,7 @@ func (h *AccessHandler) handleSessionList(w http.ResponseWriter, r *http.Request
 	}
 
 	// Audit cross-operator queries (session history) but not self-service list (mine=true).
-	if !sessionListSelfService(q) {
+	if listQueryFleetView(q) {
 		h.recordAccessAudit(r, http.StatusOK, "session_history", "", "", q.Get("target"),
 			withAccessAuditPath(V0Prefix+"/sessions"))
 	}
