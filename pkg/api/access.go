@@ -385,7 +385,7 @@ func (h *AccessHandler) handleSessionList(w http.ResponseWriter, r *http.Request
 	operatorARN := authenticatedCallerARN(r)
 
 	filter := &store.SessionFilter{}
-	if v := q.Get("status"); v != "" && v != "all" {
+	if v := q.Get("status"); v != "" {
 		s := store.SessionStatus(v)
 		filter.Status = &s
 	}

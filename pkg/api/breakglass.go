@@ -169,11 +169,11 @@ func (h *Handler) handleListBreakglassRequests(w http.ResponseWriter, r *http.Re
 	if v := q.Get("profile"); v != "" {
 		filter.Profile = &v
 	}
-	if v := q.Get("status"); v != "" && v != "all" {
+	if v := q.Get("status"); v != "" {
 		s := store.Status(v)
 		filter.Status = &s
 	}
-	if v := q.Get("approval"); v != "" && v != "all" {
+	if v := q.Get("approval"); v != "" {
 		filter.Approval = &v
 	}
 	if v := q.Get("decided_by"); v != "" {
