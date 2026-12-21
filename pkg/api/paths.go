@@ -16,10 +16,11 @@ const (
 	PathAudit = V0Prefix + "/audit"
 )
 
-// Break-glass routes (HANDLER_MODE=api).
+// Break-glass routes (HANDLER_MODE=api). HTTP catalog path is still /profiles (CLI: breakglass catalog).
 const (
 	PathBreakglass         = V0Prefix + "/breakglass"
-	PathBreakglassProfiles = PathBreakglass + "/profiles"
+	PathBreakglassCatalog  = PathBreakglass + "/profiles"
+	PathBreakglassProfiles = PathBreakglassCatalog // same URL; prefer PathBreakglassCatalog in code
 	PathBreakglassRequests = PathBreakglass + "/requests"
 )
 
