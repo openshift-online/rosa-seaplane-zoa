@@ -249,8 +249,8 @@ func TestResolveSessionStartArgs(t *testing.T) {
 	}
 }
 
-func sessionTestRoot(opts *GlobalOptions) *cobra.Command {
+func sessionTestRoot(global *GlobalOptions) *cobra.Command {
 	root := &cobra.Command{Use: "zoa"}
-	root.AddCommand(newSessionCommand(opts))
+	root.AddCommand(newSessionCommand(global))
 	return root
 }

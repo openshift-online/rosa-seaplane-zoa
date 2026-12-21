@@ -12,7 +12,7 @@ import (
 	"github.com/openshift-online/rosa-seaplane-zoa/internal/output"
 )
 
-func newTargetsCommand(opts *GlobalOptions) *cobra.Command {
+func newTargetsCommand(global *GlobalOptions) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "targets <deployment>",
 		Short: "List targets within a deployment",
@@ -48,11 +48,11 @@ Optional: --deployments-region to pin Central SSM; --access-url and
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			deployment := args[0]
-			if opts.APIURL == "" {
-				opts.Deployment = deployment
+			if global.APIURL == "" {
+				global.Deployment = deployment
 			}
 
-			c, err := getClient(opts)
+			c, err := getClient(global)
 			if err != nil {
 				return fmt.Errorf("creating client: %w", err)
 			}
@@ -62,7 +62,7 @@ Optional: --deployments-region to pin Central SSM; --access-url and
 				return fmt.Errorf("listing targets: %w", err)
 			}
 
-			if opts.OutputFormat == output.FormatJSON {
+			if global.OutputFormat == output.FormatJSON {
 				enc := json.NewEncoder(os.Stdout)
 				enc.SetIndent("", "  ")
 				return enc.Encode(list)
@@ -73,15 +73,15 @@ Optional: --deployments-region to pin Central SSM; --access-url and
 				return nil
 			}
 
-			return printTargetsTable(os.Stdout, opts, list.Items)
+			return printTargetsTable(os.Stdout, global, list.Items)
 		},
 	}
 
 	return cmd
 }
 
-func printTargetsTable(w io.Writer, opts *GlobalOptions, items []client.Target) error {
-	wide := opts.OutputFormat == output.FormatWide
+func printTargetsTable(w io.Writer, global *GlobalOptions, items []client.Target) error {
+	wide := global.OutputFormat == output.FormatWide
 	tw := output.NewTable(w)
 	if wide {
 		fmt.Fprintln(tw, "TARGET\tDEPLOYMENT\tREGION\tTYPE\tSTATUS\tACCOUNT\tVPC\tSUBNETS\tSECURITY GROUP\tECS CLUSTER\tTASK DEFINITION\tFUNCTION URL")

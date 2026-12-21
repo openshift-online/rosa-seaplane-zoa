@@ -6,18 +6,18 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func newSessionTerminateCommand(opts *GlobalOptions) *cobra.Command {
+func newSessionTerminateCommand(global *GlobalOptions) *cobra.Command {
 	run := func(cmd *cobra.Command, args []string) error {
 		deployment, rawID, err := ParseSessionID(args[0])
 		if err != nil {
 			return err
 		}
 
-		if opts.APIURL == "" {
-			opts.Deployment = deployment
+		if global.APIURL == "" {
+			global.Deployment = deployment
 		}
 
-		c, err := getClient(opts)
+		c, err := getClient(global)
 		if err != nil {
 			return fmt.Errorf("creating client: %w", err)
 		}

@@ -31,7 +31,7 @@ type ssmDeployment struct {
 	AccountID      string `json:"account_id"`
 }
 
-func newDeploymentsCommand(opts *GlobalOptions) *cobra.Command {
+func newDeploymentsCommand(global *GlobalOptions) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "deployments",
 		Short: "List available ZOA deployments",
@@ -53,19 +53,19 @@ The default table includes Access URL and invoker role; -o wide adds account ID.
   zoa deployments --deployments-region eu-west-1`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if accessclient.DirectAccessOverrideActive(opts.AccessFunctionURL, opts.AccessInvokerRoleARN) {
+			if accessclient.DirectAccessOverrideActive(global.AccessFunctionURL, global.AccessInvokerRoleARN) {
 				return fmt.Errorf("zoa deployments does not support --access-url or --invoker-role-arn (deployment SSM only); use those flags with zoa targets or zoa session")
 			}
-			if err := accessclient.ValidateDirectAccessPair(opts.AccessFunctionURL, opts.AccessInvokerRoleARN); err != nil {
+			if err := accessclient.ValidateDirectAccessPair(global.AccessFunctionURL, global.AccessInvokerRoleARN); err != nil {
 				return err
 			}
 
-			deployments, err := listDeploymentsFromSSM(cmd.Context(), opts.DeploymentsRegion)
+			deployments, err := listDeploymentsFromSSM(cmd.Context(), global.DeploymentsRegion)
 			if err != nil {
 				return fmt.Errorf("listing deployments from SSM: %w", err)
 			}
 
-			if opts.OutputFormat == output.FormatJSON {
+			if global.OutputFormat == output.FormatJSON {
 				enc := json.NewEncoder(os.Stdout)
 				enc.SetIndent("", "  ")
 				return enc.Encode(map[string]interface{}{
@@ -82,15 +82,15 @@ The default table includes Access URL and invoker role; -o wide adds account ID.
 				return nil
 			}
 
-			return printDeploymentsTable(os.Stdout, opts, deployments)
+			return printDeploymentsTable(os.Stdout, global, deployments)
 		},
 	}
 
 	return cmd
 }
 
-func printDeploymentsTable(w io.Writer, opts *GlobalOptions, deployments []ssmDeployment) error {
-	wide := opts.OutputFormat == output.FormatWide
+func printDeploymentsTable(w io.Writer, global *GlobalOptions, deployments []ssmDeployment) error {
+	wide := global.OutputFormat == output.FormatWide
 	tw := output.NewTable(w)
 	if wide {
 		fmt.Fprintln(tw, "DEPLOYMENT\tREGION\tACCESS URL\tINVOKER ROLE\tACCOUNT ID")
