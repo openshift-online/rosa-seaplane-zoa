@@ -1,6 +1,6 @@
 //go:build e2e
 
-// CLI: zoa actions (list). zoa describe per action: ta_*_test.go. Unknown action error below.
+// CLI: zoa action catalog. zoa action describe per action: ta_*_test.go. Unknown action error below.
 
 package e2e
 
@@ -11,13 +11,13 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-var _ = Describe("zoa actions", func() {
+var _ = Describe("zoa action catalog", func() {
 	for _, tgt := range targets {
 		tgt := tgt
 
 		Describe(tgt.Name, func() {
 			It("lists live Trusted Actions that are declared in the catalog", Label("smoke"), func() {
-				out, err := runZoa(tgt, "actions", "-o", "json")
+				out, err := runZoa(tgt, "action", "catalog", "-o", "json")
 				Expect(err).NotTo(HaveOccurred(), out)
 
 				jsonStr := extractJSON(out)
@@ -36,14 +36,14 @@ var _ = Describe("zoa actions", func() {
 			})
 
 			It("lists actions in table format by default", func() {
-				out, err := runZoa(tgt, "actions")
+				out, err := runZoa(tgt, "action", "catalog")
 				Expect(err).NotTo(HaveOccurred(), out)
 				Expect(out).To(ContainSubstring("NAME"))
 				Expect(out).To(ContainSubstring("get_resource"))
 			})
 
 			It("rejects an unknown action name on describe", func() {
-				out, err := runZoa(tgt, "describe", "nonexistent_action")
+				out, err := runZoa(tgt, "action", "describe", "nonexistent_action")
 				Expect(err).To(HaveOccurred())
 				Expect(out).To(ContainSubstring("not found"))
 			})

@@ -1,34 +1,36 @@
 //go:build e2e
 
-// CLI: zoa runs — list executions with filters, output formats, and pagination.
+// CLI: zoa action history — list executions with filters, output formats, and pagination.
 
 package e2e
 
 import (
 	"encoding/json"
+	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
 
-var _ = Describe("zoa runs", func() {
+var _ = Describe("zoa action history", func() {
 	for _, tgt := range targets {
 		tgt := tgt
 
 		Describe(tgt.Name, func() {
-			It("lists recent executions in table format", func() {
+			It("lists recent executions in table format with OPERATOR column", func() {
 				// Ensure at least one execution exists
 				runAction(tgt, "get_resource", "--resource", "nodes")
 
-				out, err := runZoa(tgt, "runs", "--limit", "10")
+				out, err := runZoa(tgt, "action", "history", "--limit", "10")
 				Expect(err).NotTo(HaveOccurred(), out)
 				Expect(out).To(ContainSubstring("ID"))
 				Expect(out).To(ContainSubstring("ACTION"))
 				Expect(out).To(ContainSubstring("STATUS"))
+				Expect(strings.ToUpper(out)).To(ContainSubstring("OPERATOR"))
 			})
 
 			It("lists executions in wide format with all columns", func() {
-				out, err := runZoa(tgt, "runs", "-o", "wide", "--limit", "5")
+				out, err := runZoa(tgt, "action", "history", "-o", "wide", "--limit", "5")
 				Expect(err).NotTo(HaveOccurred(), out)
 				// Wide format includes timestamp columns
 				Expect(out).To(SatisfyAny(
@@ -42,7 +44,7 @@ var _ = Describe("zoa runs", func() {
 			})
 
 			It("lists executions in JSON format", func() {
-				out, err := runZoa(tgt, "runs", "-o", "json", "--limit", "5")
+				out, err := runZoa(tgt, "action", "history", "-o", "json", "--limit", "5")
 				Expect(err).NotTo(HaveOccurred(), out)
 
 				jsonStr := extractJSON(out)
@@ -60,7 +62,7 @@ var _ = Describe("zoa runs", func() {
 				// Run a known action first
 				runAction(tgt, "get_resource", "--resource", "nodes")
 
-				out, err := runZoa(tgt, "runs", "-o", "json", "--action", "get_resource", "--since", "10m", "--limit", "10")
+				out, err := runZoa(tgt, "action", "history", "-o", "json", "--action", "get_resource", "--since", "10m", "--limit", "10")
 				Expect(err).NotTo(HaveOccurred(), out)
 
 				jsonStr := extractJSON(out)
@@ -77,7 +79,7 @@ var _ = Describe("zoa runs", func() {
 			})
 
 			It("filters by scope (kube)", func() {
-				out, err := runZoa(tgt, "runs", "-o", "json", "--scope", "kube", "--since", "1h", "--limit", "10")
+				out, err := runZoa(tgt, "action", "history", "-o", "json", "--scope", "kube", "--since", "1h", "--limit", "10")
 				Expect(err).NotTo(HaveOccurred(), out)
 
 				jsonStr := extractJSON(out)
@@ -93,7 +95,7 @@ var _ = Describe("zoa runs", func() {
 			})
 
 			It("filters by type (read)", func() {
-				out, err := runZoa(tgt, "runs", "-o", "json", "--type", "read", "--since", "1h", "--limit", "10")
+				out, err := runZoa(tgt, "action", "history", "-o", "json", "--type", "read", "--since", "1h", "--limit", "10")
 				Expect(err).NotTo(HaveOccurred(), out)
 
 				jsonStr := extractJSON(out)
@@ -109,7 +111,7 @@ var _ = Describe("zoa runs", func() {
 			})
 
 			It("filters by status", func() {
-				out, err := runZoa(tgt, "runs", "-o", "json", "--status", "succeeded", "--since", "1h", "--limit", "10")
+				out, err := runZoa(tgt, "action", "history", "-o", "json", "--status", "succeeded", "--since", "1h", "--limit", "10")
 				Expect(err).NotTo(HaveOccurred(), out)
 
 				jsonStr := extractJSON(out)
@@ -125,7 +127,7 @@ var _ = Describe("zoa runs", func() {
 			})
 
 			It("filters by execution mode (sync)", func() {
-				out, err := runZoa(tgt, "runs", "-o", "json", "--execution-mode", "sync", "--since", "1h", "--limit", "10")
+				out, err := runZoa(tgt, "action", "history", "-o", "json", "--execution-mode", "sync", "--since", "1h", "--limit", "10")
 				Expect(err).NotTo(HaveOccurred(), out)
 
 				jsonStr := extractJSON(out)
@@ -141,7 +143,7 @@ var _ = Describe("zoa runs", func() {
 			})
 
 			It("filters forced executions", func() {
-				out, err := runZoa(tgt, "runs", "-o", "json", "--force", "--since", "1h", "--limit", "10")
+				out, err := runZoa(tgt, "action", "history", "-o", "json", "--force", "--since", "1h", "--limit", "10")
 				Expect(err).NotTo(HaveOccurred(), out)
 
 				jsonStr := extractJSON(out)
@@ -158,7 +160,7 @@ var _ = Describe("zoa runs", func() {
 
 			It("filters with --until time window", func() {
 				// --since 1h --until now should return recent results
-				out, err := runZoa(tgt, "runs", "-o", "json", "--since", "1h", "--until", "0s", "--limit", "5")
+				out, err := runZoa(tgt, "action", "history", "-o", "json", "--since", "1h", "--until", "0s", "--limit", "5")
 				Expect(err).NotTo(HaveOccurred(), out)
 
 				jsonStr := extractJSON(out)
@@ -173,7 +175,7 @@ var _ = Describe("zoa runs", func() {
 				runAction(tgt, "rollout_restart",
 					"--resource", "deployment", "--namespace", coreDNSNamespace, "--name", coreDNSName, "--dry-run")
 
-				out, err := runZoa(tgt, "runs", "-o", "json", "--dry-run", "--since", "10m", "--limit", "10")
+				out, err := runZoa(tgt, "action", "history", "-o", "json", "--dry-run", "--since", "10m", "--limit", "10")
 				Expect(err).NotTo(HaveOccurred(), out)
 
 				jsonStr := extractJSON(out)

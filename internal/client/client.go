@@ -66,8 +66,14 @@ func (c *Client) WithTimeout(d time.Duration) *Client {
 }
 
 // BaseURL returns the API Function URL (used for CLI capability probes).
+func (c *Client) BaseURL() string {
+	return c.baseURL
+}
 
 // OperatorARN returns the SigV4 caller identity ARN configured on this client.
+func (c *Client) OperatorARN() string {
+	return c.operator
+}
 
 // parseEndpoint extracts the AWS region and SigV4 service name from a URL.
 // Supported formats:

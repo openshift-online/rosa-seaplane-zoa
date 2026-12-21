@@ -19,7 +19,7 @@ type downloadOptions struct {
 	file     string
 }
 
-func newDownloadCommand(global *GlobalOptions) *cobra.Command {
+func newActionDownloadCommand(global *GlobalOptions) *cobra.Command {
 	opts := &downloadOptions{}
 
 	cmd := &cobra.Command{
@@ -33,15 +33,10 @@ in memory — suitable for large artifacts like must-gather tarballs.
 If -f is not specified, the file is saved as zoa-<execution-id>-<artifact>.json
 in the current directory (prefixed for easy grouping in file listings).
 
-To inspect output in the terminal, use 'zoa output' or 'zoa logs' instead.`,
-		Example: `  # Save output (auto-named: zoa-<id>-output.json)
-  zoa download abc-123-def
-
-  # Save to a specific path
-  zoa download abc-123-def -f vpc-info.json
-
-  # Save logs instead of output
-  zoa download abc-123-def --artifact logs`,
+To inspect output in the terminal, use 'zoa action output' or 'zoa action logs' instead.`,
+		Example: `  zoa action download abc-123-def
+  zoa action download abc-123-def -f vpc-info.json
+  zoa action download abc-123-def --artifact logs`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return downloadArtifact(cmd.Context(), global, opts, args[0])
@@ -144,7 +139,6 @@ func printSavedArtifact(artifact string, nbytes int64, outPath string) {
 	}
 }
 
-// tarballUnpackHint returns a copy-pasteable shell snippet: comment line + chained command.
 func tarballUnpackHint(outPath string) string {
 	cmd := tarballUnpackCommand(outPath)
 	if cmd == "" {
@@ -153,8 +147,6 @@ func tarballUnpackHint(outPath string) string {
 	return tarballUnpackComment + "\n" + cmd
 }
 
-// tarballUnpackCommand returns a single shell line to extract a ZOA output tarball
-// and cd into the unpacked directory (--one-top-level strips the .tar.gz suffix).
 func tarballUnpackCommand(outPath string) string {
 	if !strings.HasSuffix(outPath, ".tar.gz") {
 		return ""

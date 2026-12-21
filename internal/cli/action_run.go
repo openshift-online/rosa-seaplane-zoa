@@ -29,7 +29,7 @@ type runOptions struct {
 	params        []string
 }
 
-func newRunCommand(global *GlobalOptions) *cobra.Command {
+func newActionRunCommand(global *GlobalOptions) *cobra.Command {
 	opts := &runOptions{}
 
 	cmd := &cobra.Command{
@@ -43,31 +43,31 @@ serves exactly one EKS cluster — set ZOA_API_URL to point at the right one.
 The result (stdout of the TA script) is printed to stdout on success.
 On failure, logs are printed to stderr. Use --no-wait to fire and forget.`,
 		Example: `  # Basic read action
-  zoa run get_resource --resource pods -n cert-manager --reason ROSAENG-1234
+  zoa action run get_resource --resource pods -n cert-manager --reason ROSAENG-1234
 
   # All namespaces with verbose JSON, piped to jq
-  zoa run get_resource --resource pods -A -v --reason ROSAENG-1234 | jq '.[] | select(.status != "Running")'
+  zoa action run get_resource --resource pods -A -v --reason ROSAENG-1234 | jq '.[] | select(.status != "Running")'
 
   # Write action
-  zoa run rollout_restart --resource deployment -n cert-manager --name cert-manager-webhook --reason ROSAENG-1234
+  zoa action run rollout_restart --resource deployment -n cert-manager --name cert-manager-webhook --reason ROSAENG-1234
 
   # Write action with force (bypass cooldown and concurrency limits)
-  zoa run rollout_restart --resource deployment -n cert-manager --name cert-manager-webhook --reason ROSAENG-1234 --force
+  zoa action run rollout_restart --resource deployment -n cert-manager --name cert-manager-webhook --reason ROSAENG-1234 --force
 
   # Dry run (executes the dry_run_action variant, no side effects)
-  zoa run delete_pod -n cert-manager --name cert-manager-webhook-abc123 --reason ROSAENG-1234 --dry-run
+  zoa action run delete_pod -n cert-manager --name cert-manager-webhook-abc123 --reason ROSAENG-1234 --dry-run
 
   # Destructive action
-  zoa run delete_pod -n cert-manager --name cert-manager-webhook-abc123 --reason ROSAENG-1234
+  zoa action run delete_pod -n cert-manager --name cert-manager-webhook-abc123 --reason ROSAENG-1234
 
   # Fire and forget (don't wait for completion)
-  zoa run get_resource --resource nodes --reason ROSAENG-1234 --no-wait -o json`,
+  zoa action run get_resource --resource nodes --reason ROSAENG-1234 --no-wait -o json`,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 0 {
-				return fmt.Errorf("missing action name\n\n  Usage: zoa run <action> --reason <ticket>\n  Run 'zoa actions' to see available actions")
+				return fmt.Errorf("missing action name\n\n  Usage: zoa action run <action> --reason <ticket>\n  Run 'zoa action catalog' to see available actions")
 			}
 			if len(args) > 1 {
-				return fmt.Errorf("unexpected argument %q — action parameters must be passed as flags\n\n  Example: zoa run %s --resource %s --reason <ticket>\n  Run 'zoa describe %s' to see available parameters",
+				return fmt.Errorf("unexpected argument %q — action parameters must be passed as flags\n\n  Example: zoa action run %s --resource %s --reason <ticket>\n  Run 'zoa action describe %s' to see available parameters",
 					args[1], args[0], args[1], args[0])
 			}
 			return nil
@@ -91,7 +91,7 @@ On failure, logs are printed to stderr. Use --no-wait to fire and forget.`,
 
 	cmd.ValidArgsFunction = func(_ *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 		if len(args) == 0 {
-			return completeActionNames(toComplete), cobra.ShellCompDirectiveNoFileComp
+			return completeActionCatalogNames(toComplete), cobra.ShellCompDirectiveNoFileComp
 		}
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	}
@@ -148,7 +148,7 @@ func runAction(ctx context.Context, global *GlobalOptions, opts *runOptions, act
 		}
 		fmt.Fprintf(os.Stderr, "✓ %s [%s]%s\n", resp.ID, resp.TargetCluster, tags)
 		if isAsync {
-			fmt.Fprintf(os.Stderr, "  dispatched (async) — use 'zoa get %s' or --wait to track\n", resp.ID)
+			fmt.Fprintf(os.Stderr, "  dispatched (async) — use 'zoa action get %s' or --wait to track\n", resp.ID)
 		}
 		return nil
 	}
@@ -275,7 +275,7 @@ func printRunResult(ctx context.Context, global *GlobalOptions, exec *client.Exe
 			}
 			outPath, nbytes, err := autoDownloadOutput(ctx, c, exec.ID)
 			if err != nil {
-				return fmt.Errorf("auto-download failed: %w (use 'zoa download %s' manually)", err, exec.ID)
+				return fmt.Errorf("auto-download failed: %w (use 'zoa action download %s' manually)", err, exec.ID)
 			}
 			printSavedArtifact("output", nbytes, outPath)
 			return nil
@@ -306,7 +306,7 @@ func trySavePartialOutput(ctx context.Context, global *GlobalOptions, exec *clie
 	}
 	outPath, nbytes, err := autoDownloadOutput(ctx, c, exec.ID)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Partial output available (%s) but download failed: %v\n  use: zoa download %s\n",
+		fmt.Fprintf(os.Stderr, "Partial output available (%s) but download failed: %v\n  use: zoa action download %s\n",
 			output.FormatBytes(exec.OutputBytes), err, exec.ID)
 		return
 	}

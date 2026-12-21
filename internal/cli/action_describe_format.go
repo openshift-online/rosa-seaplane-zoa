@@ -30,7 +30,7 @@ func printDescribeHuman(action *client.Action, w io.Writer) {
 		fmt.Fprintf(w, "DRY-RUN:     %s\n", view.DryRunAction)
 	}
 
-	fmt.Fprintf(w, "\nRUN (global flags on every zoa run):\n")
+	fmt.Fprintf(w, "\nRUN (global flags on every zoa action run):\n")
 	for _, m := range view.CLI.RunModifiers {
 		req := ""
 		if m.Required {

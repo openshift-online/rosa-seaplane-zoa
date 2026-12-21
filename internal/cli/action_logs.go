@@ -8,16 +8,13 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func newLogsCommand(global *GlobalOptions) *cobra.Command {
+func newActionLogsCommand(global *GlobalOptions) *cobra.Command {
 	return &cobra.Command{
 		Use:   "logs <execution-id>",
 		Short: "Show execution log (raw from S3)",
 		Long:  "Retrieve the full execution log. Available even after Job/Pod garbage collection.",
-		Example: `  # View logs for a completed execution
-  zoa logs fa65418c-f4eb-4f5c-8314-baaeb695ba7d
-
-  # Pipe to less for large outputs
-  zoa logs fa65418c-f4eb-4f5c-8314-baaeb695ba7d | less`,
+		Example: `  zoa action logs fa65418c-f4eb-4f5c-8314-baaeb695ba7d
+  zoa action logs fa65418c-f4eb-4f5c-8314-baaeb695ba7d | less`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return showLogs(cmd.Context(), global, args[0])

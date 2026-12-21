@@ -1,6 +1,6 @@
 //go:build e2e
 
-// CLI: zoa run generic flags — --timeout, --no-wait, --verbose, --wait-* options.
+// CLI: zoa action run generic flags — --timeout, --no-wait, --verbose, --wait-* options.
 
 package e2e
 
@@ -11,16 +11,16 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-// Tests for zoa run flags that apply to any TA — not TA-specific behavior.
+// Tests for zoa action run flags that apply to any TA — not TA-specific behavior.
 // Uses get_resource as the representative read TA (fast, safe, no cooldown).
 
-var _ = Describe("zoa run flags", func() {
+var _ = Describe("zoa action run flags", func() {
 	for _, tgt := range targets {
 		tgt := tgt
 
 		Describe(tgt.Name, func() {
 			It("--timeout overrides server-side execution timeout", func() {
-				out, err := runZoa(tgt, "run", "get_resource",
+				out, err := runZoa(tgt, "action", "run", "get_resource",
 					"--reason", reasonValue,
 					"--resource", "nodes",
 					"--timeout", "60s",
@@ -36,7 +36,7 @@ var _ = Describe("zoa run flags", func() {
 			})
 
 			It("--no-wait returns ID without fetching output", func() {
-				out, err := runZoa(tgt, "run", "get_resource",
+				out, err := runZoa(tgt, "action", "run", "get_resource",
 					"--reason", reasonValue,
 					"--resource", "nodes",
 					"--no-wait")
@@ -47,7 +47,7 @@ var _ = Describe("zoa run flags", func() {
 			})
 
 			It("--verbose returns full JSON output from the action", func() {
-				out, err := runZoa(tgt, "run", "get_resource",
+				out, err := runZoa(tgt, "action", "run", "get_resource",
 					"--reason", reasonValue,
 					"--resource", "nodes",
 					"--verbose",
@@ -66,7 +66,7 @@ var _ = Describe("zoa run flags", func() {
 			It("--wait-timeout and --wait-poll-interval are accepted on sync", func() {
 				// On sync these have no practical effect (sync returns inline),
 				// but they should be accepted without error
-				out, err := runZoa(tgt, "run", "get_resource",
+				out, err := runZoa(tgt, "action", "run", "get_resource",
 					"--reason", reasonValue,
 					"--resource", "nodes",
 					"--wait-timeout", "30s",
@@ -83,7 +83,7 @@ var _ = Describe("zoa run flags", func() {
 			})
 
 			It("--timeout rejects values exceeding server max", func() {
-				out, err := runZoa(tgt, "run", "get_resource",
+				out, err := runZoa(tgt, "action", "run", "get_resource",
 					"--reason", reasonValue,
 					"--resource", "nodes",
 					"--timeout", "600s")
@@ -92,7 +92,7 @@ var _ = Describe("zoa run flags", func() {
 			})
 
 			It("-o json includes all dispatch response fields [smoke]", func() {
-				out, err := runZoa(tgt, "run", "get_resource",
+				out, err := runZoa(tgt, "action", "run", "get_resource",
 					"--reason", reasonValue,
 					"--resource", "nodes",
 					"-o", "json")

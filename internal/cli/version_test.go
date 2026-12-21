@@ -9,19 +9,19 @@ import (
 
 func TestApplyAPIURLFromEnv_WhenFlagEmpty_ItShouldUseEnv(t *testing.T) {
 	t.Setenv("ZOA_API_URL", "https://from-env.lambda-url.on.aws/")
-	opts := &GlobalOptions{}
-	applyAPIURLFromEnv(opts)
-	if opts.APIURL != "https://from-env.lambda-url.on.aws/" {
-		t.Fatalf("expected env URL, got %q", opts.APIURL)
+	global := &GlobalOptions{}
+	applyAPIURLFromEnv(global)
+	if global.APIURL != "https://from-env.lambda-url.on.aws/" {
+		t.Fatalf("expected env URL, got %q", global.APIURL)
 	}
 }
 
 func TestApplyAPIURLFromEnv_WhenFlagSet_ItShouldKeepFlag(t *testing.T) {
 	t.Setenv("ZOA_API_URL", "https://from-env.lambda-url.on.aws/")
-	opts := &GlobalOptions{APIURL: "https://from-flag.lambda-url.on.aws/"}
-	applyAPIURLFromEnv(opts)
-	if opts.APIURL != "https://from-flag.lambda-url.on.aws/" {
-		t.Fatalf("expected flag URL to win, got %q", opts.APIURL)
+	global := &GlobalOptions{APIURL: "https://from-flag.lambda-url.on.aws/"}
+	applyAPIURLFromEnv(global)
+	if global.APIURL != "https://from-flag.lambda-url.on.aws/" {
+		t.Fatalf("expected flag URL to win, got %q", global.APIURL)
 	}
 }
 

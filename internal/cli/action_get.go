@@ -13,7 +13,7 @@ import (
 	"github.com/openshift-online/rosa-seaplane-zoa/internal/output"
 )
 
-func newGetCommand(global *GlobalOptions) *cobra.Command {
+func newActionGetCommand(global *GlobalOptions) *cobra.Command {
 	var includeOutput, includeLogs, includeAll, wait bool
 	var waitTimeout, waitPollInterval time.Duration
 
@@ -21,19 +21,19 @@ func newGetCommand(global *GlobalOptions) *cobra.Command {
 		Use:   "get <execution-id>",
 		Short: "Get execution details",
 		Example: `  # Get execution status and metadata
-  zoa get fa65418c-f4eb-4f5c-8314-baaeb695ba7d
+  zoa action get fa65418c-f4eb-4f5c-8314-baaeb695ba7d
 
   # Include the TA output
-  zoa get fa65418c-f4eb-4f5c-8314-baaeb695ba7d --include-output
+  zoa action get fa65418c-f4eb-4f5c-8314-baaeb695ba7d --include-output
 
   # Wait for a running execution to finish, then show output
-  zoa get fa65418c-f4eb-4f5c-8314-baaeb695ba7d --wait --include-output
+  zoa action get fa65418c-f4eb-4f5c-8314-baaeb695ba7d --wait --include-output
 
   # Reconnect after a dropped connection
-  zoa get fa65418c-f4eb-4f5c-8314-baaeb695ba7d --wait --wait-timeout 3m --include-all
+  zoa action get fa65418c-f4eb-4f5c-8314-baaeb695ba7d --wait --wait-timeout 3m --include-all
 
   # JSON output for scripting
-  zoa get fa65418c-f4eb-4f5c-8314-baaeb695ba7d -o json`,
+  zoa action get fa65418c-f4eb-4f5c-8314-baaeb695ba7d -o json`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if includeAll {
@@ -109,7 +109,7 @@ func getExecution(ctx context.Context, global *GlobalOptions, id string, opts ge
 	if opts.includeOutput && hasDownloadableArtifact(exec) {
 		outPath, nbytes, err := autoDownloadOutput(ctx, c, id)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "Auto-download failed: %v (use 'zoa download %s' manually)\n", err, id)
+			fmt.Fprintf(os.Stderr, "Auto-download failed: %v (use 'zoa action download %s' manually)\n", err, id)
 		} else {
 			exec.Output = "" // Clear hint so renderExecution doesn't print it
 			printSavedArtifact("output", nbytes, outPath)
@@ -120,7 +120,7 @@ func getExecution(ctx context.Context, global *GlobalOptions, id string, opts ge
 }
 
 // hasDownloadableArtifact returns true when the execution produced a binary
-// artifact (tar.gz) that must be retrieved via 'zoa download' instead of
+// artifact (tar.gz) that must be retrieved via 'zoa action download' instead of
 // being displayed inline.
 func hasDownloadableArtifact(exec *client.Execution) bool {
 	return exec.OutputFormat == "tar.gz"

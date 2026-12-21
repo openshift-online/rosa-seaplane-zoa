@@ -8,7 +8,7 @@ import (
 	"github.com/openshift-online/rosa-seaplane-zoa/pkg/actions"
 )
 
-func registeredActionNames() []string {
+func registeredActionCatalogNames() []string {
 	targetType := targettype.ResolveOptional("")
 	var names []string
 	if targetType != "" {
@@ -26,9 +26,9 @@ func registeredActionNames() []string {
 	return names
 }
 
-func completeActionNames(toComplete string) []string {
+func completeActionCatalogNames(toComplete string) []string {
 	var out []string
-	for _, name := range registeredActionNames() {
+	for _, name := range registeredActionCatalogNames() {
 		if strings.HasPrefix(name, toComplete) {
 			out = append(out, name)
 		}

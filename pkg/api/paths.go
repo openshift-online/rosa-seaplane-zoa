@@ -3,10 +3,12 @@ package api
 // API version prefix for all ZOA HTTP resources (TA plane and Access plane).
 const V0Prefix = "/api/v0"
 
-// Trusted Action routes (HANDLER_MODE=api).
+// Trusted Action routes (HANDLER_MODE=api). Prefer PathAction* names in handlers; URLs unchanged.
 const (
 	PathTrustedActions     = V0Prefix + "/trusted-actions"
+	PathActionCatalog      = PathTrustedActions // GET list + GET /{action} describe
 	PathTrustedActionsRuns = V0Prefix + "/trusted-actions/runs"
+	PathActionRuns         = PathTrustedActionsRuns
 )
 
 // Platform routes (HANDLER_MODE=api) — cross-cutting; not under /trusted-actions.
@@ -27,13 +29,9 @@ const (
 	PathSessions           = V0Prefix + "/sessions"
 	PathSessionsByID       = PathSessions + "/{id}"
 	PathSessionsStart      = V0Prefix + "/sessions/start"
-	PathSessionsByID       = PathSessions + "/{id}"
 	PathSessionsTerminate  = V0Prefix + "/sessions/terminate/"
-	PathSessionsByID       = PathSessions + "/{id}"
 	PathSessionsJoin       = V0Prefix + "/sessions/join/"
-	PathSessionsByID       = PathSessions + "/{id}"
 	PathSessionsExecAttach = V0Prefix + "/sessions/exec-attached/"
-	PathSessionsByID       = PathSessions + "/{id}"
 	PathApprove            = V0Prefix + "/approve/"
 	PathReject             = V0Prefix + "/reject/"
 )

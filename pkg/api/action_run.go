@@ -45,7 +45,7 @@ type createResponse struct {
 	Logs            string          `json:"logs,omitempty"`
 }
 
-func (h *Handler) handleCreate(w http.ResponseWriter, r *http.Request, actionName string) {
+func (h *Handler) handleActionRun(w http.ResponseWriter, r *http.Request, actionName string) {
 	ctx := r.Context()
 	identity, signerARN := h.resolveIdentityResult(r)
 	if !ensureAuthenticatedIAM(w, r) {
@@ -418,6 +418,11 @@ func emitTerminalExecution(cluster string, exec *store.Execution, status store.S
 		return
 	}
 	metrics.EmitExecution(cluster, exec.Action, string(status), exec.ExecutionMode, exec.Scope, exec.Type, durationMs)
+}
+
+func (h *Handler) handleActionRunRoute(w http.ResponseWriter, r *http.Request) {
+	action := r.PathValue("action")
+	h.handleActionRun(w, r, action)
 }
 
 func paramsMatch(a, b map[string]string) bool {

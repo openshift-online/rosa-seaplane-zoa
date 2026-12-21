@@ -11,7 +11,29 @@ import (
 	"github.com/openshift-online/rosa-seaplane-zoa/internal/output"
 )
 
-type runsOptions struct {
+func newActionListCommand(global *GlobalOptions) *cobra.Command {
+	opts := &actionListOpts{mine: true}
+
+	cmd := &cobra.Command{
+		Use:   "list",
+		Short: "List your Trusted Action executions",
+		Long: helpListVsHistory + `
+
+Lists RC and MC targets unless --target is set.`,
+		Example: `  zoa action list
+  zoa action list --since 7d --status failed
+  zoa action list -t regional -o wide`,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return listActionExecutions(cmd.Context(), global, opts)
+		},
+	}
+	registerActionListFlags(cmd, opts, 50)
+	return cmd
+}
+
+// actionListOpts query filters for zoa action list and history.
+type actionListOpts struct {
+	mine          bool
 	target        string
 	status        string
 	action        string
@@ -26,75 +48,30 @@ type runsOptions struct {
 	limit         int
 }
 
-func newRunsCommand(global *GlobalOptions) *cobra.Command {
-	opts := &runsOptions{}
-
-	cmd := &cobra.Command{
-		Use:   "runs [flags]",
-		Short: "List recent executions",
-		Example: `  # List recent executions on a specific cluster
-  zoa runs -t mc01
-
-  # Filter by cluster and time window
-  zoa runs -t mc01 --since 1h
-
-  # Show only failed runs in the last 24 hours
-  zoa runs --status failed --since 24h
-
-  # Show runs where output capture failed
-  zoa runs --output-status failed --since 7d
-
-  # Filter by action, operator, and time window
-  zoa runs --action get_pods --operator slopezma --since 7d
-
-  # Show only write operations in the last 12 hours
-  zoa runs --type write --since 12h
-
-  # Filter by scope and status
-  zoa runs --scope kube --status succeeded --limit 50
-
-  # Filter by approval state
-  zoa runs --approval not_required --since 7d
-
-  # Show only dry-run or forced executions
-  zoa runs --dry-run --since 24h
-  zoa runs --force --since 7d
-
-  # JSON output — see full non-truncated values
-  zoa runs -o json | jq '.items[] | {id, action, params, target_cluster}'
-
-  # JSON with jq filtering (e.g., slow runs)
-  zoa runs -o json | jq '.items[] | select(.runner_seconds > 10)'`,
-		RunE: func(cmd *cobra.Command, args []string) error {
-			return listRuns(cmd.Context(), global, opts)
-		},
-	}
-
+func registerActionListFlags(cmd *cobra.Command, opts *actionListOpts, defaultLimit int) {
 	cmd.Flags().StringVarP(&opts.target, "target", "t", "", "Filter by target cluster")
 	cmd.Flags().StringVar(&opts.status, "status", "", "Filter by status")
 	cmd.Flags().StringVar(&opts.action, "action", "", "Filter by action name")
-	cmd.Flags().StringVar(&opts.operator, "operator", "", "Filter by operator")
 	cmd.Flags().StringVar(&opts.scope, "scope", "", "Filter by credential scope (kube|aws)")
 	cmd.Flags().StringVar(&opts.actionType, "type", "", "Filter by type (read|write)")
 	cmd.Flags().StringVar(&opts.executionMode, "execution-mode", "", "Filter by execution class (sync|async)")
 	cmd.Flags().BoolVar(&opts.dryRun, "dry-run", false, "Show only dry-run executions")
 	cmd.Flags().BoolVar(&opts.force, "force", false, "Show only forced executions")
-	// Default --since 24h ensures the date-bucket-index GSI is always used efficiently.
-	// Without a time bound, the API would need to query all daily partitions — expensive at scale.
 	cmd.Flags().StringVar(&opts.since, "since", "24h", "Start of time window (duration: 1h, 7d; date: 2026-08-25; RFC3339: 2026-08-25T14:00:00Z)")
 	cmd.Flags().StringVar(&opts.until, "until", "", "End of time window (same formats as --since; default: now)")
-	cmd.Flags().IntVar(&opts.limit, "limit", 20, "Max results (max 100)")
-
-	return cmd
+	cmd.Flags().IntVar(&opts.limit, "limit", defaultLimit, "Max results (max 200)")
 }
 
-func listRuns(ctx context.Context, global *GlobalOptions, opts *runsOptions) error {
-	c, err := getClient(global)
-	if err != nil {
-		return err
-	}
+func registerActionHistoryFlags(cmd *cobra.Command, opts *actionListOpts, defaultLimit int) {
+	registerActionListFlags(cmd, opts, defaultLimit)
+	cmd.Flags().StringVar(&opts.operator, "operator", "", "Filter by operator")
+}
 
+func actionListQuery(opts *actionListOpts) url.Values {
 	query := url.Values{}
+	if opts.mine {
+		query.Set("mine", "true")
+	}
 	if opts.target != "" {
 		query.Set("target", opts.target)
 	}
@@ -131,7 +108,16 @@ func listRuns(ctx context.Context, global *GlobalOptions, opts *runsOptions) err
 	if opts.limit > 0 {
 		query.Set("limit", fmt.Sprintf("%d", opts.limit))
 	}
+	return query
+}
 
+func listActionExecutions(ctx context.Context, global *GlobalOptions, opts *actionListOpts) error {
+	c, err := getClient(global)
+	if err != nil {
+		return err
+	}
+
+	query := actionListQuery(opts)
 	list, err := c.ListExecutions(ctx, query)
 	if err != nil {
 		return err
@@ -216,6 +202,8 @@ func listRuns(ctx context.Context, global *GlobalOptions, opts *runsOptions) err
 		})
 	}
 
+	showOperator := listTableShowOperator(wide, opts.mine)
+
 	if wide {
 		tw := output.NewTable(os.Stdout)
 		fmt.Fprintln(tw, "CREATED_AT\tOPERATOR\tSIGNER_ARN\tSESSION_ID\tID\tACTION\tPARAMS\tTARGET\tSCOPE\tTYPE\tSTATUS\tREV\tMODE\tREASON\tDUR\tOUT\tDISPATCHED_AT\tCOMPLETED_AT\tLOGS")
@@ -242,11 +230,9 @@ func listRuns(ctx context.Context, global *GlobalOptions, opts *runsOptions) err
 				r.logBytes,
 			)
 		}
-		tw.Flush()
-		return nil
+		return tw.Flush()
 	}
 
-	// Default table
 	if maxAction > 30 {
 		maxAction = 30
 	}
@@ -259,20 +245,43 @@ func listRuns(ctx context.Context, global *GlobalOptions, opts *runsOptions) err
 	if maxReason > 15 {
 		maxReason = 15
 	}
-
 	if maxOperator > 24 {
 		maxOperator = 24
 	}
-	fmtStr := fmt.Sprintf("%%-19s  %%-%ds  %%-36s  %%-%ds  %%-%ds  %%-%ds  %%-9s  %%-6s  %%-12s  %%-7s  %%-6s  %%-%ds  %%-6s  %%s\n",
-		maxOperator, maxAction, maxParams, maxTarget, maxReason)
 
+	if showOperator {
+		fmtStr := fmt.Sprintf("%%-19s  %%-%ds  %%-36s  %%-%ds  %%-%ds  %%-%ds  %%-9s  %%-6s  %%-12s  %%-7s  %%-6s  %%-%ds  %%-6s  %%s\n",
+			maxOperator, maxAction, maxParams, maxTarget, maxReason)
+		fmt.Fprintf(os.Stdout, fmtStr,
+			"CREATED_AT", "OPERATOR", "ID", "ACTION", "PARAMS", "TARGET", "SCOPE", "TYPE", "STATUS", "REV", "MODE", "REASON", "DUR", "OUT")
+		for _, r := range rows {
+			fmt.Fprintf(os.Stdout, fmtStr,
+				r.created,
+				r.operator,
+				r.id,
+				output.Truncate(r.action, maxAction),
+				output.Truncate(r.params, maxParams),
+				output.Truncate(r.target, maxTarget),
+				r.scope,
+				r.typ,
+				r.status,
+				r.rev,
+				r.class,
+				output.Truncate(r.reasonStr, maxReason),
+				r.total,
+				r.outBytes,
+			)
+		}
+		return nil
+	}
+
+	fmtStr := fmt.Sprintf("%%-19s  %%-36s  %%-%ds  %%-%ds  %%-%ds  %%-9s  %%-6s  %%-12s  %%-7s  %%-6s  %%-%ds  %%-6s  %%s\n",
+		maxAction, maxParams, maxTarget, maxReason)
 	fmt.Fprintf(os.Stdout, fmtStr,
-		"CREATED_AT", "OPERATOR", "ID", "ACTION", "PARAMS", "TARGET", "SCOPE", "TYPE", "STATUS", "REV", "MODE", "REASON", "DUR", "OUT")
-
+		"CREATED_AT", "ID", "ACTION", "PARAMS", "TARGET", "SCOPE", "TYPE", "STATUS", "REV", "MODE", "REASON", "DUR", "OUT")
 	for _, r := range rows {
 		fmt.Fprintf(os.Stdout, fmtStr,
 			r.created,
-			r.operator,
 			r.id,
 			output.Truncate(r.action, maxAction),
 			output.Truncate(r.params, maxParams),
@@ -299,5 +308,5 @@ func formatParams(params map[string]string) string {
 	for k, v := range params {
 		parts = append(parts, k+"="+v)
 	}
-	return fmt.Sprintf("%s", parts)
+	return fmt.Sprintf("%v", parts)
 }

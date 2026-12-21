@@ -1,6 +1,6 @@
 //go:build e2e
 
-// CLI: zoa get, zoa output, zoa logs, zoa download — retrieve execution results.
+// CLI: zoa action get (primary); also output, logs, download — same execution GET family on the API.
 
 package e2e
 
@@ -13,7 +13,7 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-var _ = Describe("zoa get", func() {
+var _ = Describe("zoa action get", func() {
 	for _, tgt := range targets {
 		tgt := tgt
 
@@ -29,7 +29,7 @@ var _ = Describe("zoa get", func() {
 			})
 
 			It("retrieves execution metadata in table format", func() {
-				out, err := runZoa(tgt, "get", execID)
+				out, err := runZoa(tgt, "action", "get", execID)
 				Expect(err).NotTo(HaveOccurred(), out)
 				Expect(out).To(ContainSubstring(execID[:8]))
 				Expect(out).To(ContainSubstring("get_resource"))
@@ -37,7 +37,7 @@ var _ = Describe("zoa get", func() {
 			})
 
 			It("retrieves execution in JSON format", func() {
-				out, err := runZoa(tgt, "get", execID, "-o", "json")
+				out, err := runZoa(tgt, "action", "get", execID, "-o", "json")
 				Expect(err).NotTo(HaveOccurred(), out)
 
 				jsonStr := extractJSON(out)
@@ -57,7 +57,7 @@ var _ = Describe("zoa get", func() {
 			})
 
 			It("retrieves execution with --include-output", func() {
-				out, err := runZoa(tgt, "get", execID, "--include-output", "-o", "json")
+				out, err := runZoa(tgt, "action", "get", execID, "--include-output", "-o", "json")
 				Expect(err).NotTo(HaveOccurred(), out)
 
 				jsonStr := extractJSON(out)
@@ -70,7 +70,7 @@ var _ = Describe("zoa get", func() {
 			})
 
 			It("retrieves execution with --include-logs", func() {
-				out, err := runZoa(tgt, "get", execID, "--include-logs", "-o", "json")
+				out, err := runZoa(tgt, "action", "get", execID, "--include-logs", "-o", "json")
 				Expect(err).NotTo(HaveOccurred(), out)
 
 				jsonStr := extractJSON(out)
@@ -82,7 +82,7 @@ var _ = Describe("zoa get", func() {
 			})
 
 			It("retrieves execution with --include-all", func() {
-				out, err := runZoa(tgt, "get", execID, "--include-all", "-o", "json")
+				out, err := runZoa(tgt, "action", "get", execID, "--include-all", "-o", "json")
 				Expect(err).NotTo(HaveOccurred(), out)
 
 				jsonStr := extractJSON(out)
@@ -96,7 +96,7 @@ var _ = Describe("zoa get", func() {
 
 			It("--wait reconnects to an already-completed execution", func() {
 				// execID is already succeeded (from BeforeEach); --wait should return immediately
-				out, err := runZoa(tgt, "get", execID, "--wait", "--wait-timeout", "10s", "-o", "json")
+				out, err := runZoa(tgt, "action", "get", execID, "--wait", "--wait-timeout", "10s", "-o", "json")
 				Expect(err).NotTo(HaveOccurred(), out)
 
 				jsonStr := extractJSON(out)
@@ -110,7 +110,7 @@ var _ = Describe("zoa get", func() {
 			})
 
 			It("rejects an invalid execution ID", func() {
-				out, err := runZoa(tgt, "get", "00000000-0000-0000-0000-000000000000")
+				out, err := runZoa(tgt, "action", "get", "00000000-0000-0000-0000-000000000000")
 				Expect(err).To(HaveOccurred())
 				Expect(out).To(ContainSubstring("not found"))
 			})
@@ -118,7 +118,7 @@ var _ = Describe("zoa get", func() {
 	}
 })
 
-var _ = Describe("zoa output", func() {
+var _ = Describe("zoa action output", func() {
 	for _, tgt := range targets {
 		tgt := tgt
 
@@ -127,7 +127,7 @@ var _ = Describe("zoa output", func() {
 				exec := runAction(tgt, "get_resource", "--resource", "nodes")
 				id := exec["id"].(string)
 
-				out, err := runZoa(tgt, "output", id)
+				out, err := runZoa(tgt, "action", "output", id)
 				Expect(err).NotTo(HaveOccurred(), out)
 				Expect(out).NotTo(BeEmpty())
 			})
@@ -135,7 +135,7 @@ var _ = Describe("zoa output", func() {
 	}
 })
 
-var _ = Describe("zoa logs", func() {
+var _ = Describe("zoa action logs", func() {
 	for _, tgt := range targets {
 		tgt := tgt
 
@@ -144,14 +144,14 @@ var _ = Describe("zoa logs", func() {
 				exec := runAction(tgt, "get_resource", "--resource", "nodes")
 				id := exec["id"].(string)
 
-				out, err := runZoa(tgt, "logs", id)
+				out, err := runZoa(tgt, "action", "logs", id)
 				Expect(err).NotTo(HaveOccurred(), out)
 			})
 		})
 	}
 })
 
-var _ = Describe("zoa download", func() {
+var _ = Describe("zoa action download", func() {
 	for _, tgt := range targets {
 		tgt := tgt
 
@@ -164,7 +164,7 @@ var _ = Describe("zoa download", func() {
 				outFile := filepath.Join(tmpDir, "output.json")
 
 				// Note: -f for file path, not -o (which would be output format)
-				out, err := runZoa(tgt, "download", id, "-f", outFile)
+				out, err := runZoa(tgt, "action", "download", id, "-f", outFile)
 				Expect(err).NotTo(HaveOccurred(), out)
 
 				data, err := os.ReadFile(outFile)
@@ -179,7 +179,7 @@ var _ = Describe("zoa download", func() {
 				tmpDir := GinkgoT().TempDir()
 				outFile := filepath.Join(tmpDir, "logs.jsonl")
 
-				out, err := runZoa(tgt, "download", id, "--artifact", "logs", "-f", outFile)
+				out, err := runZoa(tgt, "action", "download", id, "--artifact", "logs", "-f", outFile)
 				Expect(err).NotTo(HaveOccurred(), out)
 
 				data, err := os.ReadFile(outFile)

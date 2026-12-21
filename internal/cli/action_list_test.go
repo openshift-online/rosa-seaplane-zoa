@@ -1,8 +1,11 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"net/url"
+	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -37,44 +40,63 @@ func TestFormatParams_WhenMultipleParams_ItShouldIncludeAll(t *testing.T) {
 	}
 }
 
-func TestListRuns_WhenExecutionsExist_ItShouldReturnNilError(t *testing.T) {
+func TestListActionExecutions_WhenMineTable_ItShouldOmitOperatorColumn(t *testing.T) {
 	now := time.Now()
-	dur := int64(2500)
-	mock := &mockClient{
-		listExecutionsFn: func(_ context.Context, query url.Values) (*client.ExecutionList, error) {
-			if query.Get("limit") != "20" {
-				t.Errorf("expected limit=20, got %q", query.Get("limit"))
-			}
-			return &client.ExecutionList{
-				Items: []client.Execution{
-					{
-						ID:            "exec-run-1",
-						Action:        "get_pods",
-						TargetCluster: "mc-useast1-1",
-						Status:        "succeeded",
-						Scope:         "kube",
-						Type:          "read",
-						ExecutionMode: "sync",
-						Operator:      "arn:aws:iam::123456:user/slopezma",
-						CreatedAt:     &now,
-						DurationMs:    &dur,
-						Params:        map[string]string{"namespace": "grafana"},
-					},
-				},
-				Count: 1,
-			}, nil
-		},
+	mock := &mockClient{baseURL: "https://mine-table.test/"}
+	mock.listExecutionsFn = func(_ context.Context, _ url.Values) (*client.ExecutionList, error) {
+		return &client.ExecutionList{
+			Items: []client.Execution{{
+				ID: "exec-1", Action: "get_pods", Operator: "slopezma", TargetCluster: "regional",
+				Status: "succeeded", Scope: "kube", CreatedAt: &now,
+			}},
+			Count: 1,
+		}, nil
 	}
-
 	global := newMockGlobalOpts(mock)
-	opts := &runsOptions{limit: 20}
-	err := listRuns(context.Background(), global, opts)
+	opts := &actionListOpts{mine: true, limit: 20}
+
+	old := os.Stdout
+	r, w, err := os.Pipe()
 	if err != nil {
+		t.Fatal(err)
+	}
+	os.Stdout = w
+	err = listActionExecutions(context.Background(), global, opts)
+	_ = w.Close()
+	os.Stdout = old
+	var buf bytes.Buffer
+	_, _ = buf.ReadFrom(r)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	out := buf.String()
+	if strings.Contains(out, "OPERATOR") {
+		t.Fatalf("mine list table should omit OPERATOR column, got:\n%s", out)
+	}
+	if !strings.Contains(out, "exec-1") {
+		t.Fatalf("expected row, got:\n%s", out)
+	}
+}
+
+func TestListActionExecutions_WhenActionListMine_ItShouldSetMine(t *testing.T) {
+	mock := &mockClient{baseURL: "https://mine-true.test/"}
+	mock.listExecutionsFn = func(_ context.Context, query url.Values) (*client.ExecutionList, error) {
+		if query.Get("mine") != "true" {
+			t.Errorf("expected mine=true, got %q", query.Get("mine"))
+		}
+		if query.Get("limit") != "50" {
+			t.Errorf("expected limit=50, got %q", query.Get("limit"))
+		}
+		return &client.ExecutionList{Items: []client.Execution{}}, nil
+	}
+	global := newMockGlobalOpts(mock)
+	opts := &actionListOpts{mine: true, limit: 50}
+	if err := listActionExecutions(context.Background(), global, opts); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }
 
-func TestListRuns_WhenNoExecutions_ItShouldReturnNilError(t *testing.T) {
+func TestListActionExecutions_WhenNoExecutions_ItShouldReturnNilError(t *testing.T) {
 	mock := &mockClient{
 		listExecutionsFn: func(_ context.Context, _ url.Values) (*client.ExecutionList, error) {
 			return &client.ExecutionList{Items: []client.Execution{}}, nil
@@ -82,14 +104,14 @@ func TestListRuns_WhenNoExecutions_ItShouldReturnNilError(t *testing.T) {
 	}
 
 	global := newMockGlobalOpts(mock)
-	opts := &runsOptions{limit: 20}
-	err := listRuns(context.Background(), global, opts)
+	opts := &actionListOpts{limit: 20}
+	err := listActionExecutions(context.Background(), global, opts)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }
 
-func TestListRuns_WhenFiltersProvided_ItShouldPassQueryParameters(t *testing.T) {
+func TestListActionExecutions_WhenFiltersProvided_ItShouldPassQueryParameters(t *testing.T) {
 	mock := &mockClient{
 		listExecutionsFn: func(_ context.Context, query url.Values) (*client.ExecutionList, error) {
 			if query.Get("target") != "mc-useast1-1" {
@@ -121,7 +143,7 @@ func TestListRuns_WhenFiltersProvided_ItShouldPassQueryParameters(t *testing.T) 
 	}
 
 	global := newMockGlobalOpts(mock)
-	opts := &runsOptions{
+	opts := &actionListOpts{
 		target:        "mc-useast1-1",
 		status:        "failed",
 		action:        "rollout_restart",
@@ -132,13 +154,13 @@ func TestListRuns_WhenFiltersProvided_ItShouldPassQueryParameters(t *testing.T) 
 		since:         "1h",
 		limit:         20,
 	}
-	err := listRuns(context.Background(), global, opts)
+	err := listActionExecutions(context.Background(), global, opts)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }
 
-func TestListRuns_WhenJSONFormat_ItShouldReturnNilError(t *testing.T) {
+func TestListActionExecutions_WhenJSONFormat_ItShouldReturnNilError(t *testing.T) {
 	now := time.Now()
 	mock := &mockClient{
 		listExecutionsFn: func(_ context.Context, _ url.Values) (*client.ExecutionList, error) {
@@ -152,14 +174,14 @@ func TestListRuns_WhenJSONFormat_ItShouldReturnNilError(t *testing.T) {
 
 	global := newMockGlobalOpts(mock)
 	global.OutputFormat = output.FormatJSON
-	opts := &runsOptions{limit: 20}
-	err := listRuns(context.Background(), global, opts)
+	opts := &actionListOpts{limit: 20}
+	err := listActionExecutions(context.Background(), global, opts)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }
 
-func TestListRuns_WhenClientReturnsError_ItShouldPropagateError(t *testing.T) {
+func TestListActionExecutions_WhenClientReturnsError_ItShouldPropagateError(t *testing.T) {
 	mock := &mockClient{
 		listExecutionsFn: func(_ context.Context, _ url.Values) (*client.ExecutionList, error) {
 			return nil, &client.APIError{Code: "forbidden", Reason: "access denied"}
@@ -167,8 +189,8 @@ func TestListRuns_WhenClientReturnsError_ItShouldPropagateError(t *testing.T) {
 	}
 
 	global := newMockGlobalOpts(mock)
-	opts := &runsOptions{limit: 20}
-	err := listRuns(context.Background(), global, opts)
+	opts := &actionListOpts{limit: 20}
+	err := listActionExecutions(context.Background(), global, opts)
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}

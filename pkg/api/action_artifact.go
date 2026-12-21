@@ -10,10 +10,10 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 )
 
-// handleDownloadOutput streams execution output directly from S3.
+// handleActionArtifactDownload streams execution output directly from S3.
 // GET /api/v0/trusted-actions/runs/{id}/output
 // GET /api/v0/trusted-actions/runs/{id}/logs
-func (h *Handler) handleDownloadOutput(w http.ResponseWriter, r *http.Request, id, artifact string) {
+func (h *Handler) handleActionArtifactDownload(w http.ResponseWriter, r *http.Request, id, artifact string) {
 	ctx := r.Context()
 
 	exec, err := h.executionStore.Get(ctx, id)
