@@ -124,6 +124,7 @@ func (h *AccessHandler) registerRoutes() {
 
 	h.mux.HandleFunc("POST "+PathSessionsStart, h.handleSessionStart)
 	h.mux.HandleFunc("GET "+PathSessions, h.handleSessionList)
+	h.mux.HandleFunc("GET "+PathSessionsByID, h.handleSessionGet)
 	h.mux.HandleFunc("POST "+PathSessionsTerminate+"{id}", h.handleSessionTerminate)
 	h.mux.HandleFunc("POST "+PathSessionsJoin+"{id}", h.handleSessionJoin)
 	h.mux.HandleFunc("POST "+PathSessionsExecAttach+"{id}", h.handleSessionExecAttached)
@@ -437,6 +438,29 @@ func (h *AccessHandler) handleSessionList(w http.ResponseWriter, r *http.Request
 	}
 
 	writeJSON(w, http.StatusOK, map[string]interface{}{"items": sessions, "count": len(sessions)})
+}
+
+func (h *AccessHandler) handleSessionGet(w http.ResponseWriter, r *http.Request) {
+	setAccessMetricsDeployment(w, h)
+	ctx := r.Context()
+	sessionID := r.PathValue("id")
+	if sessionID == "" {
+		writeError(w, http.StatusBadRequest, "invalid_request", "session id is required")
+		return
+	}
+
+	session, err := h.sessionStore.Get(ctx, sessionID)
+	if err != nil {
+		h.logger.Error("failed to get session", "session_id", sessionID, "error", err)
+		writeError(w, http.StatusInternalServerError, "internal_error", "failed to get session")
+		return
+	}
+	if session == nil {
+		writeError(w, http.StatusNotFound, "not_found", "session not found")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, session)
 }
 
 func (h *AccessHandler) handleSessionTerminate(w http.ResponseWriter, r *http.Request) {

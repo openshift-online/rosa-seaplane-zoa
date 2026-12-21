@@ -25,10 +25,15 @@ const (
 const (
 	PathTargets            = V0Prefix + "/targets"
 	PathSessions           = V0Prefix + "/sessions"
+	PathSessionsByID       = PathSessions + "/{id}"
 	PathSessionsStart      = V0Prefix + "/sessions/start"
+	PathSessionsByID       = PathSessions + "/{id}"
 	PathSessionsTerminate  = V0Prefix + "/sessions/terminate/"
+	PathSessionsByID       = PathSessions + "/{id}"
 	PathSessionsJoin       = V0Prefix + "/sessions/join/"
+	PathSessionsByID       = PathSessions + "/{id}"
 	PathSessionsExecAttach = V0Prefix + "/sessions/exec-attached/"
+	PathSessionsByID       = PathSessions + "/{id}"
 	PathApprove            = V0Prefix + "/approve/"
 	PathReject             = V0Prefix + "/reject/"
 )
