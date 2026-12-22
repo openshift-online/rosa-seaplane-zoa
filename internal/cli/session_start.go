@@ -15,7 +15,7 @@ import (
 	"github.com/openshift-online/rosa-seaplane-zoa/internal/output"
 )
 
-func newSessionStartCommand(opts *GlobalOptions) *cobra.Command {
+func newSessionStartCommand(global *GlobalOptions) *cobra.Command {
 	var flagDeployment, flagTarget string
 	var flagReason string
 	var flagNoConnect bool
@@ -35,19 +35,19 @@ Resolves Access URL and invoker role from Central SSM unless --access-url and
 By default, Access provisions the boundary task on start, then the CLI connects
 via ECS Exec (same as 'zoa session join'). Use --no-connect to provision the
 task and print session metadata without opening Exec (same idea as
-'zoa run --no-wait': dispatch, show id, do not attach).
+'zoa action run --no-wait': dispatch, show id, do not attach).
 
 ECS Exec uses scoped credentials returned by the Access API on join (not
 deployment-account admin roles).
 
 A reason is required (Jira issue or PagerDuty incident). It is stored
-on the session, Access audit, and the boundary task (ZOA_REASON) for zoa run.
+on the session, Access audit, and the boundary task (ZOA_REASON) for zoa action run.
 
 ` + helpSessionExecScriptAutomation + `
 On start, --exec-script provisions the task, joins, runs the script, and exits.`,
 		Example: `  zoa session start us-east-1 regional --reason ROSAENG-1234
 
-  zoa session start us-east-1 regional --reason ROSAENG-1234 --exec-script 'zoa actions | head -1'
+  zoa session start us-east-1 regional --reason ROSAENG-1234 --exec-script 'zoa action catalog | head -1'
 
   zoa session start us-east-1 mc01 --reason ROSAENG-1234 --no-connect -o json
 
@@ -64,8 +64,8 @@ On start, --exec-script provisions the task, joins, runs the script, and exits.`
 				return fmt.Errorf("target is required: zoa session start <deployment> <target>")
 			}
 
-			if opts.APIURL == "" {
-				opts.Deployment = deployment
+			if global.APIURL == "" {
+				global.Deployment = deployment
 			}
 
 			reasonValue, err := reason.Resolve(flagReason)
@@ -73,14 +73,14 @@ On start, --exec-script provisions the task, joins, runs the script, and exits.`
 				return err
 			}
 
-			if flagExecScript != "" && (flagNoConnect || opts.OutputFormat == output.FormatJSON) {
+			if flagExecScript != "" && (flagNoConnect || global.OutputFormat == output.FormatJSON) {
 				return fmt.Errorf("--exec-script requires an interactive connect (omit --no-connect and -o json)")
 			}
 			if flagExecScript != "" && flagExecScriptMaxOutput <= 0 {
 				return fmt.Errorf("--exec-script-max-output must be positive")
 			}
 
-			c, err := getClient(opts)
+			c, err := getClient(global)
 			if err != nil {
 				return fmt.Errorf("creating client: %w", err)
 			}
@@ -97,12 +97,12 @@ On start, --exec-script provisions the task, joins, runs the script, and exits.`
 			compoundID := FormatSessionID(deployment, resp.SessionID)
 			displayTarget := sessionStartTarget(deployment, target, resp)
 
-			if opts.OutputFormat != output.FormatJSON {
+			if global.OutputFormat != output.FormatJSON {
 				printSessionDispatched(sessionProgressWriter(), compoundID, displayTarget)
 			}
 
 			connect := !flagNoConnect
-			if connect && opts.OutputFormat == output.FormatJSON {
+			if connect && global.OutputFormat == output.FormatJSON {
 				connect = false
 			}
 
@@ -116,7 +116,7 @@ On start, --exec-script provisions the task, joins, runs the script, and exits.`
 				if err != nil {
 					return fmt.Errorf("joining session after start: %w", err)
 				}
-				region := sessionJoinRegion(opts, joinResp)
+				region := sessionJoinRegion(global, joinResp)
 				if flagExecScript != "" {
 					if err := runSessionECSExecScript(cmd.Context(), deployment, region, resp.SessionID, accessClientForJoin(c), joinResp, flagExecScript, flagExecScriptTimeout, flagExecScriptMaxOutput); err != nil {
 						return fmt.Errorf("ECS Exec script: %w", err)
@@ -128,7 +128,7 @@ On start, --exec-script provisions the task, joins, runs the script, and exits.`
 				return nil
 			}
 
-			if opts.OutputFormat == output.FormatJSON {
+			if global.OutputFormat == output.FormatJSON {
 				result := map[string]interface{}{
 					"session_id": compoundID,
 					"raw_id":     resp.SessionID,

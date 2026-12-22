@@ -16,7 +16,7 @@ import (
 	"github.com/openshift-online/rosa-seaplane-zoa/pkg/store"
 )
 
-// --- handleListActions ---
+// --- handleActionCatalogList ---
 
 func TestHandleListActions_WhenCalled_ItShouldReturnAllRegistered(t *testing.T) {
 	h := testHandler(&mockExecStore{})
@@ -65,7 +65,7 @@ func TestHandleListActions_WhenTargetTypeMC_ItShouldOmitRCOnlyActions(t *testing
 	}
 }
 
-// --- handleDescribeAction ---
+// --- handleActionCatalogDescribe ---
 
 func TestHandleDescribeAction_WhenActionExists_ItShouldReturnMetadata(t *testing.T) {
 	h := testHandler(&mockExecStore{})
@@ -97,7 +97,7 @@ func TestHandleDescribeAction_WhenActionNotFound_ItShouldReturn404(t *testing.T)
 	}
 }
 
-// --- handleListExecutions ---
+// --- handleActionExecutionList ---
 
 func TestHandleListExecutions_WhenExecutionsExist_ItShouldReturnThem(t *testing.T) {
 	execStore := &mockExecStore{
@@ -323,6 +323,28 @@ func TestHandleListExecutions_WhenFiltersProvided_ItShouldPassFilterToStore(t *t
 	}
 }
 
+func TestHandleListExecutions_WhenMineTrue_ItShouldSetOperatorFromIdentity(t *testing.T) {
+	execStore := &filterCapturingExecStore{}
+	h := testHandler(execStore)
+
+	rr := doRequest(h, "GET", "/api/v0/trusted-actions/runs?mine=true", nil, defaultHeaders())
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+	f := execStore.capturedFilter
+	if f == nil || f.Operator == nil || *f.Operator != "slopezma" {
+		t.Errorf("expected operator=slopezma from identity, got %v", f)
+	}
+}
+
+func TestHandleListExecutions_WhenMineTrueWithOperatorParam_ItShouldReturn400(t *testing.T) {
+	h := testHandler(&mockExecStore{})
+	rr := doRequest(h, "GET", "/api/v0/trusted-actions/runs?mine=true&operator=other", nil, defaultHeaders())
+	if rr.Code != http.StatusBadRequest {
+		t.Errorf("expected 400, got %d: %s", rr.Code, rr.Body.String())
+	}
+}
+
 func TestHandleListExecutions_WhenTargetProvided_ItShouldPassTargetFilter(t *testing.T) {
 	execStore := &filterCapturingExecStore{}
 	h := testHandler(execStore)
@@ -361,14 +383,14 @@ func TestHandleAudit_WhenTargetProvided_ItShouldPassTargetFilter(t *testing.T) {
 	}
 }
 
-func TestHandleListExecutions_WhenLimitExceeds100_ItShouldCap(t *testing.T) {
+func TestHandleListExecutions_WhenLimitExceeds200_ItShouldCap(t *testing.T) {
 	execStore := &filterCapturingExecStore{}
 	h := testHandler(execStore)
 
 	doRequest(h, "GET", "/api/v0/trusted-actions/runs?limit=500", nil, defaultHeaders())
 
-	if execStore.capturedLimit != 100 {
-		t.Errorf("expected limit capped to 100, got %d", execStore.capturedLimit)
+	if execStore.capturedLimit != 200 {
+		t.Errorf("expected limit capped to 200, got %d", execStore.capturedLimit)
 	}
 }
 

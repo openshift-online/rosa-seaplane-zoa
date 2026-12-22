@@ -9,7 +9,7 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-var _ = Describe("zoa run get_hosted_kubeconfig", func() {
+var _ = Describe("zoa action run get_hosted_kubeconfig", func() {
 	for _, tgt := range targets {
 		tgt := tgt
 

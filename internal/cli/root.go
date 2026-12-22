@@ -47,7 +47,7 @@ const (
 )
 
 func NewRootCommand() *cobra.Command {
-	opts := &GlobalOptions{}
+	global := &GlobalOptions{}
 
 	cmd := &cobra.Command{
 		Use:   "zoa",
@@ -65,7 +65,9 @@ region (disables failover). Use --access-url and --invoker-role-arn together on 
 and session only to skip Central deployment SSM autodiscovery (uncommon).
 
 Inside the boundary — Trusted Actions (API Lambda; ZOA_API_URL is set on the task):
-  zoa run <action> --reason ROSAENG-1234 ...
+  zoa action catalog
+  zoa action run <action> --reason ROSAENG-1234 ...
+  zoa action list / history / get / output / logs / download
 
 Discovery and session commands resolve the Access Lambda from the deployment name,
 assume the invoker role, and call the Access API. ECS Exec uses scoped credentials
@@ -75,7 +77,7 @@ All requests use your default AWS credential chain (SigV4).`,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
-			applyAPIURLFromEnv(opts)
+			applyAPIURLFromEnv(global)
 			name := cmd.Name()
 			if name == "version" || name == "completion" || name == "help" {
 				return nil
@@ -102,22 +104,22 @@ All requests use your default AWS credential chain (SigV4).`,
 			if cmd.Parent() != nil && cmd.Parent().Name() == "session" {
 				return nil
 			}
-			if opts.APIURL == "" {
+			if global.APIURL == "" {
 				return fmt.Errorf("ZOA_API_URL not set\n\n  export ZOA_API_URL=\"https://<id>.lambda-url.<region>.on.aws\"")
 			}
 			return nil
 		},
 	}
 
-	cmd.PersistentFlags().StringVar(&opts.APIURL, "api-url", "", "API Lambda URL for Trusted Actions (env: ZOA_API_URL); not used for session/discovery")
-	cmd.PersistentFlags().StringVar(&opts.Region, "region", os.Getenv("AWS_REGION"), "AWS region override for custom CNAME endpoints (env: AWS_REGION)")
-	cmd.PersistentFlags().StringVar(&opts.DeploymentsRegion, "deployments-region", "", "Pin Central SSM region for /zoa/deployments; empty = try us-east-1 then eu-west-1 on error (deployments, targets, session)")
-	cmd.PersistentFlags().StringVar(&opts.AccessFunctionURL, "access-url", "", "Access Lambda URL; with --invoker-role-arn skips Central deployment SSM autodiscovery (targets and session only)")
-	cmd.PersistentFlags().StringVar(&opts.AccessInvokerRoleARN, "invoker-role-arn", "", "Access invoker role ARN; with --access-url skips Central deployment SSM autodiscovery (targets and session only)")
+	cmd.PersistentFlags().StringVar(&global.APIURL, "api-url", "", "API Lambda URL for Trusted Actions (env: ZOA_API_URL); not used for session/discovery")
+	cmd.PersistentFlags().StringVar(&global.Region, "region", os.Getenv("AWS_REGION"), "AWS region override for custom CNAME endpoints (env: AWS_REGION)")
+	cmd.PersistentFlags().StringVar(&global.DeploymentsRegion, "deployments-region", "", "Pin Central SSM region for /zoa/deployments; empty = try us-east-1 then eu-west-1 on error (deployments, targets, session)")
+	cmd.PersistentFlags().StringVar(&global.AccessFunctionURL, "access-url", "", "Access Lambda URL; with --invoker-role-arn skips Central deployment SSM autodiscovery (targets and session only)")
+	cmd.PersistentFlags().StringVar(&global.AccessInvokerRoleARN, "invoker-role-arn", "", "Access invoker role ARN; with --access-url skips Central deployment SSM autodiscovery (targets and session only)")
 	var outputFlag string
 	cmd.PersistentFlags().StringVarP(&outputFlag, "output", "o", "table", "Output format: table, wide, json")
 	cobra.OnInitialize(func() {
-		opts.OutputFormat = output.ParseFormat(outputFlag)
+		global.OutputFormat = output.ParseFormat(outputFlag)
 	})
 
 	cmd.AddGroup(
@@ -129,52 +131,31 @@ All requests use your default AWS credential chain (SigV4).`,
 		&cobra.Group{ID: cmdGroupOther, Title: "Other:"},
 	)
 
-	deploymentsCmd := newDeploymentsCommand(opts)
+	deploymentsCmd := newDeploymentsCommand(global)
 	deploymentsCmd.GroupID = cmdGroupDiscovery
 
-	targetsCmd := newTargetsCommand(opts)
+	targetsCmd := newTargetsCommand(global)
 	targetsCmd.GroupID = cmdGroupDiscovery
 
-	sessionCmd := newSessionCommand(opts)
+	sessionCmd := newSessionCommand(global)
 	sessionCmd.GroupID = cmdGroupBoundary
 
-	breakglassCmd := newBreakglassCommand(opts)
+	breakglassCmd := newBreakglassCommand(global)
 	breakglassCmd.GroupID = cmdGroupBreakglass
 
-	approveCmd := newApproveCommand(opts)
+	approveCmd := newApproveCommand(global)
 	approveCmd.GroupID = cmdGroupBoundary
 
-	rejectCmd := newRejectCommand(opts)
+	rejectCmd := newRejectCommand(global)
 	rejectCmd.GroupID = cmdGroupBoundary
 
-	runCmd := newRunCommand(opts)
-	runCmd.GroupID = cmdGroupTA
+	actionCmd := newActionCommand(global)
+	actionCmd.GroupID = cmdGroupTA
 
-	getCmd := newGetCommand(opts)
-	getCmd.GroupID = cmdGroupTA
-
-	outputCmd := newOutputCommand(opts)
-	outputCmd.GroupID = cmdGroupTA
-
-	logsCmd := newLogsCommand(opts)
-	logsCmd.GroupID = cmdGroupTA
-
-	downloadCmd := newDownloadCommand(opts)
-	downloadCmd.GroupID = cmdGroupTA
-
-	runsCmd := newRunsCommand(opts)
-	runsCmd.GroupID = cmdGroupTA
-
-	actionsCmd := newActionsCommand(opts)
-	actionsCmd.GroupID = cmdGroupTA
-
-	describeCmd := newDescribeCommand(opts)
-	describeCmd.GroupID = cmdGroupTA
-
-	auditCmd := newAuditCommand(opts)
+	auditCmd := newAuditCommand(global)
 	auditCmd.GroupID = cmdGroupAudit
 
-	versionCmd := newVersionCommand(opts)
+	versionCmd := newVersionCommand(global)
 	versionCmd.GroupID = cmdGroupOther
 
 	completionCmd := newCompletionCommand()
@@ -187,14 +168,7 @@ All requests use your default AWS credential chain (SigV4).`,
 		breakglassCmd,
 		approveCmd,
 		rejectCmd,
-		runCmd,
-		getCmd,
-		outputCmd,
-		logsCmd,
-		downloadCmd,
-		runsCmd,
-		actionsCmd,
-		describeCmd,
+		actionCmd,
 		auditCmd,
 		versionCmd,
 		completionCmd,
@@ -203,35 +177,35 @@ All requests use your default AWS credential chain (SigV4).`,
 	return cmd
 }
 
-// applyAPIURLFromEnv sets opts.APIURL from ZOA_API_URL when --api-url was not passed.
-func applyAPIURLFromEnv(opts *GlobalOptions) {
-	if opts.APIURL == "" {
-		opts.APIURL = os.Getenv("ZOA_API_URL")
+// applyAPIURLFromEnv sets global.APIURL from ZOA_API_URL when --api-url was not passed.
+func applyAPIURLFromEnv(global *GlobalOptions) {
+	if global.APIURL == "" {
+		global.APIURL = os.Getenv("ZOA_API_URL")
 	}
 }
 
-func getClient(opts *GlobalOptions) (APIClient, error) {
-	if opts.ClientFactory != nil {
-		return opts.ClientFactory(opts)
+func getClient(global *GlobalOptions) (APIClient, error) {
+	if global.ClientFactory != nil {
+		return global.ClientFactory(global)
 	}
 	// ZOA_API_URL: regional API Lambda. Long-term: boundary-only (see awsboundary.go).
 	// Temporary: CI TA e2e may call direct with profiles via loadCallerAPIAWSConfig.
-	if opts.APIURL != "" {
-		return newRealClient(opts)
+	if global.APIURL != "" {
+		return newRealClient(global)
 	}
 	// Otherwise, auto-resolve from the deployment SSM entry: read the Access URL
 	// and invoker role, assume the role transparently, and create the client.
-	if opts.Deployment != "" {
-		return newDeploymentClient(opts)
+	if global.Deployment != "" {
+		return newDeploymentClient(global)
 	}
 	return nil, fmt.Errorf("ZOA_API_URL not set and no --deployment provided")
 }
 
 // newRealClient: explicit API Function URL. Credential split in loadAPIAWSConfigForRealClient
 // (boundary task role = target; caller profiles = temporary for direct TA e2e from CI).
-func newRealClient(opts *GlobalOptions) (*client.Client, error) {
+func newRealClient(global *GlobalOptions) (*client.Client, error) {
 	ctx := context.Background()
-	cfg, err := loadAPIAWSConfigForRealClient(ctx, opts.Region)
+	cfg, err := loadAPIAWSConfigForRealClient(ctx, global.Region)
 	if err != nil {
 		return nil, fmt.Errorf("loading AWS config: %w", err)
 	}
@@ -242,36 +216,36 @@ func newRealClient(opts *GlobalOptions) (*client.Client, error) {
 		return nil, fmt.Errorf("getting caller identity: %w", err)
 	}
 
-	return client.New(opts.APIURL, cfg.Credentials, client.Options{
+	return client.New(global.APIURL, cfg.Credentials, client.Options{
 		AccountID: *identity.Account,
 		Operator:  *identity.Arn,
-		Region:    opts.Region,
+		Region:    global.Region,
 	})
 }
 
 // newDeploymentClient auto-resolves the Access URL and invoker role from SSM,
 // assumes the invoker role transparently (preserving the SRE's identity as the
 // session name), and creates a client pointing at the Access Lambda.
-func newDeploymentClient(opts *GlobalOptions) (*client.Client, error) {
+func newDeploymentClient(global *GlobalOptions) (*client.Client, error) {
 	ctx := context.Background()
 
-	if accessclient.DirectAccessOverrideActive(opts.AccessFunctionURL, opts.AccessInvokerRoleARN) {
+	if accessclient.DirectAccessOverrideActive(global.AccessFunctionURL, global.AccessInvokerRoleARN) {
 		fmt.Fprintln(os.Stderr, "warning: skipping deployment SSM autodiscovery (direct Access flags set)")
 	}
 
-	info, err := accessclient.ResolveDeployment(ctx, opts.Deployment, opts.DeploymentsRegion, opts.AccessFunctionURL, opts.AccessInvokerRoleARN)
+	info, err := accessclient.ResolveDeployment(ctx, global.Deployment, global.DeploymentsRegion, global.AccessFunctionURL, global.AccessInvokerRoleARN)
 	if err != nil {
-		return nil, fmt.Errorf("resolving deployment %q: %w", opts.Deployment, err)
+		return nil, fmt.Errorf("resolving deployment %q: %w", global.Deployment, err)
 	}
 
-	region := opts.Region
+	region := global.Region
 	if region == "" {
 		region = info.Region
 	}
 
 	operatorARN := info.OperatorARN
 	if operatorARN == "" {
-		return nil, fmt.Errorf("deployment %q: missing operator ARN after invoker assume", opts.Deployment)
+		return nil, fmt.Errorf("deployment %q: missing operator ARN after invoker assume", global.Deployment)
 	}
 
 	return client.New(info.AccessURL, info.Credentials, client.Options{

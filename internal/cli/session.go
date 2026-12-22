@@ -22,7 +22,7 @@ Sessions are bound to your invoker identity: only you can join or terminate your
 
 Discovery: deployment metadata from Central SSM (try us-east-1 then eu-west-1, or --deployments-region). Optional --access-url and --invoker-role-arn skip deployment SSM (both required). Compound id: <deployment>/<session-id>. Subcommand details, flags, and examples: zoa session <command> --help.`
 
-func newSessionCommand(opts *GlobalOptions) *cobra.Command {
+func newSessionCommand(global *GlobalOptions) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "session",
 		Short: "Manage boundary sessions",
@@ -35,11 +35,12 @@ func newSessionCommand(opts *GlobalOptions) *cobra.Command {
 	}
 
 	cmd.AddCommand(
-		newSessionStartCommand(opts),
-		newSessionTerminateCommand(opts),
-		newSessionJoinCommand(opts),
-		newSessionListCommand(opts),
-		newSessionHistoryCommand(opts),
+		newSessionStartCommand(global),
+		newSessionTerminateCommand(global),
+		newSessionJoinCommand(global),
+		newSessionGetCommand(global),
+		newSessionListCommand(global),
+		newSessionHistoryCommand(global),
 	)
 
 	return cmd

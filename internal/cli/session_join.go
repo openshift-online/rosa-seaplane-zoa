@@ -13,7 +13,7 @@ import (
 	"github.com/openshift-online/rosa-seaplane-zoa/internal/output"
 )
 
-func newSessionJoinCommand(opts *GlobalOptions) *cobra.Command {
+func newSessionJoinCommand(global *GlobalOptions) *cobra.Command {
 	var flagExecScript string
 	var flagExecScriptTimeout time.Duration
 	var flagExecScriptMaxOutput int
@@ -30,10 +30,10 @@ using scoped credentials from the join response. Default: interactive shell.
 On join, --exec-script runs the script on an existing session (often after 'session start --no-connect -o json').`,
 		Example: `  zoa session join us-east-1/1989937d-0889-485d-b64e-facee9e0150d
 
-  zoa session join us-east-1/1989937d-0889-485d-b64e-facee9e0150d --exec-script 'zoa actions | head -1'
+  zoa session join us-east-1/1989937d-0889-485d-b64e-facee9e0150d --exec-script 'zoa action catalog | head -1'
 
   SESSION_ID=$(zoa session start us-east-1 mc01 --reason ROSAENG-1234 --no-connect -o json | jq -r .session_id)
-  zoa session join "$SESSION_ID" --exec-script 'zoa actions | head -1'`,
+  zoa session join "$SESSION_ID" --exec-script 'zoa action catalog | head -1'`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			deployment, rawID, err := ParseSessionID(args[0])
@@ -41,18 +41,18 @@ On join, --exec-script runs the script on an existing session (often after 'sess
 				return err
 			}
 
-			if opts.APIURL == "" {
-				opts.Deployment = deployment
+			if global.APIURL == "" {
+				global.Deployment = deployment
 			}
 
-			if flagExecScript != "" && opts.OutputFormat == output.FormatJSON {
+			if flagExecScript != "" && global.OutputFormat == output.FormatJSON {
 				return fmt.Errorf("--exec-script cannot be used with -o json")
 			}
 			if flagExecScript != "" && flagExecScriptMaxOutput <= 0 {
 				return fmt.Errorf("--exec-script-max-output must be positive")
 			}
 
-			c, err := getClient(opts)
+			c, err := getClient(global)
 			if err != nil {
 				return fmt.Errorf("creating client: %w", err)
 			}
@@ -62,13 +62,13 @@ On join, --exec-script runs the script on an existing session (often after 'sess
 				return fmt.Errorf("joining session: %w", err)
 			}
 
-			if opts.OutputFormat == output.FormatJSON {
+			if global.OutputFormat == output.FormatJSON {
 				enc := json.NewEncoder(os.Stdout)
 				enc.SetIndent("", "  ")
 				return enc.Encode(resp)
 			}
 
-			region := sessionJoinRegion(opts, resp)
+			region := sessionJoinRegion(global, resp)
 			compoundID := FormatSessionID(deployment, rawID)
 			if flagExecScript != "" {
 				if err := runSessionECSExecScript(cmd.Context(), deployment, region, rawID, accessClientForJoin(c), resp, flagExecScript, flagExecScriptTimeout, flagExecScriptMaxOutput); err != nil {

@@ -32,7 +32,7 @@ func (a *getHostedKubeconfigAction) Metadata() ActionMetadata {
 		TargetTypes:    []string{TargetTypeMC},
 		TimeoutSeconds: 30,
 		Examples: []string{
-			"zoa run get_hosted_kubeconfig --namespace cluster-00000000-0000-0000-0000-000000000000 --reason ROSAENG-1234",
+			"zoa action run get_hosted_kubeconfig --namespace cluster-00000000-0000-0000-0000-000000000000 --reason ROSAENG-1234",
 		},
 		Parameters: []ParameterDef{
 			{Name: "namespace", Required: true, Description: "Hosted cluster namespace on the management cluster (cluster-<uid>). The action reads the HostedCluster in that namespace and returns the secret named <name>-admin-kubeconfig."},

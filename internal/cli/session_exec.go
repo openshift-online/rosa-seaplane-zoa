@@ -108,12 +108,12 @@ func awsConfigFromJoin(ctx context.Context, region string, join *client.SessionJ
 	)
 }
 
-func sessionJoinRegion(opts *GlobalOptions, join *client.SessionJoinResponse) string {
+func sessionJoinRegion(global *GlobalOptions, join *client.SessionJoinResponse) string {
 	if join.Region != "" {
 		return join.Region
 	}
-	if opts != nil && opts.Region != "" {
-		return opts.Region
+	if global != nil && global.Region != "" {
+		return global.Region
 	}
 	return ""
 }

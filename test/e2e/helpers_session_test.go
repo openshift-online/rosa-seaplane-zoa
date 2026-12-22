@@ -48,6 +48,8 @@ func zoaDeploymentName() string {
 	return sessionplane.ZoaDeploymentName()
 }
 
+const sessionGetProbeRawID = "__zoa_e2e_session_get_probe__"
+
 // sessionE2EContext holds deployment and target_id for this RC/MC worker.
 type sessionE2EContext struct {
 	Deployment string
@@ -185,6 +187,27 @@ func parseSessionTargetsJSON(output string) ([]sessionTargetRow, error) {
 func parseSessionStartJSON(output string) (*sessionStartJSON, error) {
 	var resp sessionStartJSON
 	if err := json.Unmarshal([]byte(extractJSON(output)), &resp); err != nil {
+		return nil, err
+	}
+	return &resp, nil
+}
+
+// sessionGetJSON is the -o json envelope from zoa session get.
+type sessionGetJSON struct {
+	SessionID string `json:"session_id"`
+	Session   struct {
+		SessionID     string `json:"session_id"`
+		TargetCluster string `json:"target_cluster"`
+		Status        string `json:"status"`
+		Reason        string `json:"reason"`
+		Operator      string `json:"operator"`
+	} `json:"session"`
+}
+
+func parseSessionGetJSON(out string) (*sessionGetJSON, error) {
+	jsonStr := extractJSON(out)
+	var resp sessionGetJSON
+	if err := json.Unmarshal([]byte(jsonStr), &resp); err != nil {
 		return nil, err
 	}
 	return &resp, nil
