@@ -20,7 +20,7 @@ Identity comes from the **IAM authorizer** on each Function URL (`requestContext
 
 Caller **AWS account id** for audit and DynamoDB keys comes from the same authorizer (`accountId`, or parsed from `userArn`). There are **no** custom identity headers (`X-Operator`, `X-Account-ID`, etc.). JSON requests use `Content-Type: application/json` only.
 
-See [Operator workflow — Identity and SigV4](guides/operator-workflow.md#identity-and-sigv4).
+See [Operator workflow — Identity and SigV4](../guides/operator-workflow.md#identity-and-sigv4).
 
 ## Base URLs
 
@@ -314,7 +314,7 @@ Served on the **API Lambda** in each target VPC (`BREAKGLASS_TABLE` required). I
 | ------ | ------------------------------------------- | ------------------------------------------------------------------------------- |
 | `GET`  | `/api/v0/breakglass/profiles`               | List profiles (`?scope=kube\|aws`, `?type=read\|write\|elevated`) — not audited |
 | `GET`  | `/api/v0/breakglass/profiles/{profile}`     | Describe one profile — not audited                                              |
-| `POST` | `/api/v0/breakglass/{profile}/requests`     | Create request (JSON `reason` only; profile in path)                          |
+| `POST` | `/api/v0/breakglass/{profile}/requests`     | Create request (JSON `reason` only; profile in path)                            |
 | `GET`  | `/api/v0/breakglass/requests`               | List requests — see query params below                                          |
 | `GET`  | `/api/v0/breakglass/requests/{id}`          | Get one request                                                                 |
 | `POST` | `/api/v0/breakglass/requests/{id}/activate` | Provision kube/AWS creds for **this Lambda's target only**                      |
@@ -345,32 +345,32 @@ The `action` field is a **stable event type** for filtering (`zoa audit --action
 
 The audit row **`path`** field is usually the HTTP URL the handler served. **Trusted Actions** dispatch stores that URL (action name in the path, as in the response example below). **Access** sessions and **break-glass** use stable audit paths (`sessionAuditPath`, `breakglassAuditPath` in `pkg/api/audit_path.go`): operation or catalog key in the path, without embedding session or request UUIDs in `path`. Break-glass **activate** is called as `POST …/breakglass/requests/{id}/activate`; the stored audit path is `POST …/breakglass/{profile}/activate`. **HTTP metrics** (`HttpRequestCount`) use `metrics.NormalizeRoute` — the same placeholder pattern (`{action}`, `{profile}`, `{id}`) for low-cardinality `RouteTemplate` dims; see [observability — route templates](../platform/observability.md).
 
-| Audited? | Plane  | HTTP                                             | CLI                                        | `action` value                                |
-| -------- | ------ | ------------------------------------------------ | ------------------------------------------ | --------------------------------------------- |
-| Yes      | Access | `POST …/sessions/start`                          | `zoa session start`                        | `session_start`                               |
-| Yes      | Access | `POST …/sessions/join/{id}`                      | `zoa session join`                         | `session_join`                                |
-| Yes      | Access | `POST …/sessions/terminate/{id}`                 | `zoa session terminate`                    | `session_terminate`                           |
-| Yes      | Access | `POST …/sessions/exec-attached/{id}`             | (CLI after Exec attach)                    | `session_exec_attached`                       |
-| Yes      | Access | `GET …/sessions` (no `mine=true`)                | `zoa session history`                      | `session_history`                             |
-| No       | Access | `GET …/sessions?mine=true`                       | `zoa session list`                         | — (self-service; avoid noise)                 |
-| No       | Access | `GET …/sessions/{id}`                            | `zoa session get`                          | — (self-service)                              |
-| No       | Access | `GET …/targets`                                  | `zoa targets`                              | — (read-only catalog)                         |
-| No       | Access | `GET /health`, `GET /version`                    | —                                          | —                                             |
-| Yes      | API    | `POST …/trusted-actions/{ta}/run`                | `zoa action run`                           | **TA registry name** (e.g. `get_db_resource`) |
-| Yes      | API    | `GET …/trusted-actions/runs` (no `mine=true`)    | `zoa action history`                       | `runs_list`                                   |
-| No       | API    | `GET …/trusted-actions/runs?mine=true`           | `zoa action list`                          | — (self-service)                              |
-| Yes      | API    | `GET …/trusted-actions/runs/{id}`                | `zoa action get`                           | `run_get`                                     |
-| Yes      | API    | `GET …/runs/{id}/output`                         | `zoa action output`, `zoa action download` | `run_output`                                  |
-| Yes      | API    | `GET …/runs/{id}/logs`                           | `zoa action logs`                          | `run_logs`                                    |
-| Yes      | API    | `GET /api/v0/audit`                              | `zoa audit`                                | `audit_query`                                 |
-| No       | API    | `GET …/trusted-actions`                          | `zoa action catalog`                       | — (read-only catalog)                         |
-| No       | API    | `GET …/trusted-actions/{action}`                 | `zoa action describe`                      | — (read-only catalog)                         |
-| No       | API    | `GET /health`, `GET /version`                    | —                                          | —                                             |
-| Yes      | API    | `POST …/breakglass/{profile}/requests`           | `zoa breakglass request <profile>`         | `breakglass_request`                          |
-| Yes      | API    | `POST …/breakglass/requests/{id}/activate`       | `zoa breakglass activate <id>`             | `breakglass_activate`                         |
-| Yes      | API    | `GET …/breakglass/requests` (no `mine=true`)     | `zoa breakglass history`                   | `breakglass_history`                          |
-| No       | API    | `GET …/breakglass/requests?mine=true`            | `zoa breakglass list`                      | — (self-service)                              |
-| No       | API    | `GET …/breakglass/profiles`, `…/profiles/{profile}` | `zoa breakglass catalog`, `describe`  | — (read-only catalog)                         |
+| Audited? | Plane  | HTTP                                                | CLI                                        | `action` value                                |
+| -------- | ------ | --------------------------------------------------- | ------------------------------------------ | --------------------------------------------- |
+| Yes      | Access | `POST …/sessions/start`                             | `zoa session start`                        | `session_start`                               |
+| Yes      | Access | `POST …/sessions/join/{id}`                         | `zoa session join`                         | `session_join`                                |
+| Yes      | Access | `POST …/sessions/terminate/{id}`                    | `zoa session terminate`                    | `session_terminate`                           |
+| Yes      | Access | `POST …/sessions/exec-attached/{id}`                | (CLI after Exec attach)                    | `session_exec_attached`                       |
+| Yes      | Access | `GET …/sessions` (no `mine=true`)                   | `zoa session history`                      | `session_history`                             |
+| No       | Access | `GET …/sessions?mine=true`                          | `zoa session list`                         | — (self-service; avoid noise)                 |
+| No       | Access | `GET …/sessions/{id}`                               | `zoa session get`                          | — (self-service)                              |
+| No       | Access | `GET …/targets`                                     | `zoa targets`                              | — (read-only catalog)                         |
+| No       | Access | `GET /health`, `GET /version`                       | —                                          | —                                             |
+| Yes      | API    | `POST …/trusted-actions/{ta}/run`                   | `zoa action run`                           | **TA registry name** (e.g. `get_db_resource`) |
+| Yes      | API    | `GET …/trusted-actions/runs` (no `mine=true`)       | `zoa action history`                       | `runs_list`                                   |
+| No       | API    | `GET …/trusted-actions/runs?mine=true`              | `zoa action list`                          | — (self-service)                              |
+| Yes      | API    | `GET …/trusted-actions/runs/{id}`                   | `zoa action get`                           | `run_get`                                     |
+| Yes      | API    | `GET …/runs/{id}/output`                            | `zoa action output`, `zoa action download` | `run_output`                                  |
+| Yes      | API    | `GET …/runs/{id}/logs`                              | `zoa action logs`                          | `run_logs`                                    |
+| Yes      | API    | `GET /api/v0/audit`                                 | `zoa audit`                                | `audit_query`                                 |
+| No       | API    | `GET …/trusted-actions`                             | `zoa action catalog`                       | — (read-only catalog)                         |
+| No       | API    | `GET …/trusted-actions/{action}`                    | `zoa action describe`                      | — (read-only catalog)                         |
+| No       | API    | `GET /health`, `GET /version`                       | —                                          | —                                             |
+| Yes      | API    | `POST …/breakglass/{profile}/requests`              | `zoa breakglass request <profile>`         | `breakglass_request`                          |
+| Yes      | API    | `POST …/breakglass/requests/{id}/activate`          | `zoa breakglass activate <id>`             | `breakglass_activate`                         |
+| Yes      | API    | `GET …/breakglass/requests` (no `mine=true`)        | `zoa breakglass history`                   | `breakglass_history`                          |
+| No       | API    | `GET …/breakglass/requests?mine=true`               | `zoa breakglass list`                      | — (self-service)                              |
+| No       | API    | `GET …/breakglass/profiles`, `…/profiles/{profile}` | `zoa breakglass catalog`, `describe`       | — (read-only catalog)                         |
 
 **Families:** `session_*` = Access session plane; TA name = Trusted Action dispatch; `runs_*` / `run_*` = execution reads; `breakglass_*` = break-glass lifecycle; `audit_query` = querying the audit index itself.
 
@@ -632,19 +632,19 @@ List break-glass requests.
 
 ### Query Parameters
 
-| Param           | Type   | Description                                                      |
-| --------------- | ------ | ---------------------------------------------------------------- |
-| `mine`          | bool   | `true` — caller's requests only (required for self-service list) |
-| `target`        | string | Filter `target_cluster`                                          |
-| `profile`       | string | Filter profile name                                              |
+| Param           | Type   | Description                                                            |
+| --------------- | ------ | ---------------------------------------------------------------------- |
+| `mine`          | bool   | `true` — caller's requests only (required for self-service list)       |
+| `target`        | string | Filter `target_cluster`                                                |
+| `profile`       | string | Filter profile name                                                    |
 | `status`        | string | Lifecycle: `pending`, `active`, `expired`, `denied` (omit = no filter) |
 | `approval`      | string | Workflow: `pending`, `approved`, `rejected` (omit = no filter)         |
-| `operator`      | string | Filter operator (history only; forbidden with `mine=true`)       |
-| `decided_by`    | string | Peer approver                                                    |
-| `since`         | string | `created_at` lower bound (RFC3339 or relative)                   |
-| `decided_since` | string | `decided_at` lower bound                                         |
-| `until`         | string | `created_at` upper bound                                         |
-| `limit`         | int    | Max rows (default 50, cap 200)                                   |
+| `operator`      | string | Filter operator (history only; forbidden with `mine=true`)             |
+| `decided_by`    | string | Peer approver                                                          |
+| `since`         | string | `created_at` lower bound (RFC3339 or relative)                         |
+| `decided_since` | string | `decided_at` lower bound                                               |
+| `until`         | string | `created_at` upper bound                                               |
+| `limit`         | int    | Max rows (default 50, cap 200)                                         |
 
 ---
 

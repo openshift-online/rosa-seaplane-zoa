@@ -15,7 +15,7 @@ Guidance for AI coding assistants working in this repository.
 | Pillar              | Status  | Role                                                                            |
 | ------------------- | ------- | ------------------------------------------------------------------------------- |
 | **Boundary**        | Shipped | Ephemeral ECS Fargate shell per target VPC; entry point for all operator work   |
-| **Trusted Actions** | Shipped | Audited `zoa action run` from inside the boundary; ephemeral per-execution RBAC        |
+| **Trusted Actions** | Shipped | Audited `zoa action run` from inside the boundary; ephemeral per-execution RBAC |
 | **Break-glass**     | Shipped | Audited scoped `kubectl`/`aws` from boundary — see `docs/break-glass/README.md` |
 
 ## Architecture (short)
@@ -59,26 +59,26 @@ Start at **`docs/README.md`**. Do not duplicate long architecture in agent promp
 
 ## Key directories
 
-| Path                                                                     | Purpose                                                                                                                                                       |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cmd/zoa/`                                                               | CLI (`session`, `action`, `breakglass`, `audit`, …)                                                                                                           |
-| `cmd/zoa-lambda/`                                                        | Lambda entry (`HANDLER_MODE=api\|worker\|access`)                                                                                                             |
-| `cmd/zoa-runner/`                                                        | Async Job entrypoint in target EKS                                                                                                                            |
+| Path                                                                     | Purpose                                                                                                                                                          |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cmd/zoa/`                                                               | CLI (`session`, `action`, `breakglass`, `audit`, …)                                                                                                              |
+| `cmd/zoa-lambda/`                                                        | Lambda entry (`HANDLER_MODE=api\|worker\|access`)                                                                                                                |
+| `cmd/zoa-runner/`                                                        | Async Job entrypoint in target EKS                                                                                                                               |
 | `internal/cli/`                                                          | Cobra wiring (TA: action pillar (`action.go`, `action_*.go`); sessions: `session.go` + `session_<cmd>.go`; break-glass: `breakglass.go` + `breakglass_<cmd>.go`) |
-| `internal/client/`                                                       | SigV4 HTTP to Function URLs                                                                                                                                   |
-| `pkg/api/`                                                               | HTTP routes (API + Access); TA + break-glass + sessions                                                                                                       |
-| `pkg/handler/`                                                           | Lambda event router (HTTP, schedules, execute events)                                                                                                         |
-| `pkg/executor/`                                                          | SA/RBAC, sync impersonation, async Job dispatch                                                                                                               |
-| `pkg/store/`                                                             | DynamoDB: executions, audit, sessions, break-glass, targets                                                                                                   |
-| `pkg/scheduler/`                                                         | Reconciler, GC, **reaper** (`reaper.go`)                                                                                                                      |
-| `pkg/actions/`                                                           | TA framework + implementations; `conformance_test.go` gate                                                                                                    |
-| `pkg/breakglass/`                                                        | Profile catalog; `conformance_test.go` gate                                                                                                                   |
-| `internal/cli/breakglassactivegrants/`                                   | Boundary `active` grant file (`~/.config/zoa/breakglass/`)                                                                                                    |
-| `pkg/boundaryexec/`, `pkg/accesscross/`, `pkg/awsecs/`, `pkg/execcreds/` | Boundary / ECS Exec / cross-account session helpers                                                                                                           |
-| `pkg/config/`                                                            | Env config; validates mode-specific required vars                                                                                                             |
-| `Containerfile`                                                          | `zoa-lambda` image                                                                                                                                            |
-| `Containerfile.runner`                                                   | `zoa-runner` image                                                                                                                                            |
-| `Containerfile.boundary`                                                 | `zoa-boundary` image                                                                                                                                          |
+| `internal/client/`                                                       | SigV4 HTTP to Function URLs                                                                                                                                      |
+| `pkg/api/`                                                               | HTTP routes (API + Access); TA + break-glass + sessions                                                                                                          |
+| `pkg/handler/`                                                           | Lambda event router (HTTP, schedules, execute events)                                                                                                            |
+| `pkg/executor/`                                                          | SA/RBAC, sync impersonation, async Job dispatch                                                                                                                  |
+| `pkg/store/`                                                             | DynamoDB: executions, audit, sessions, break-glass, targets                                                                                                      |
+| `pkg/scheduler/`                                                         | Reconciler, GC, **reaper** (`reaper.go`)                                                                                                                         |
+| `pkg/actions/`                                                           | TA framework + implementations; `conformance_test.go` gate                                                                                                       |
+| `pkg/breakglass/`                                                        | Profile catalog; `conformance_test.go` gate                                                                                                                      |
+| `internal/cli/breakglassactivegrants/`                                   | Boundary `active` grant file (`~/.config/zoa/breakglass/`)                                                                                                       |
+| `pkg/boundaryexec/`, `pkg/accesscross/`, `pkg/awsecs/`, `pkg/execcreds/` | Boundary / ECS Exec / cross-account session helpers                                                                                                              |
+| `pkg/config/`                                                            | Env config; validates mode-specific required vars                                                                                                                |
+| `Containerfile`                                                          | `zoa-lambda` image                                                                                                                                               |
+| `Containerfile.runner`                                                   | `zoa-runner` image                                                                                                                                               |
+| `Containerfile.boundary`                                                 | `zoa-boundary` image                                                                                                                                             |
 
 ## Build & test
 
@@ -123,4 +123,3 @@ make images-push      # dev: push lambda + runner + boundary to Quay (see Makefi
 | [rosa-seaplane-api](https://github.com/openshift-online/rosa-seaplane-api) | Platform API / operator (separate from ZOA)                                      |
 
 When bumping images for environments: commit in **this** repo, then set `zoa_lambda_image_tag`, `zoa_runner_image_tag`, and `zoa_boundary_image_tag` in rosa-seaplane `config/` and run `uv run scripts/render.py`.
-`.

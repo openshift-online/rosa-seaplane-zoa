@@ -117,7 +117,7 @@ Extend `shippedApproval` in `conformance_test.go` when the workflow epic adds pe
 | ------------------------------------- | -------------------------------------------------------------- |
 | `pkg/breakglass`                      | Profile catalog (this guide)                                   |
 | `internal/cli/breakglassactivegrants` | Boundary `active` JSON; written on activate, read by shell PS1 |
-| `pkg/api/breakglass_catalog.go`       | Catalog HTTP; `breakglass_request.go` for requests             |
+| `pkg/api/breakglass.go`               | Profile catalog and request HTTP handlers                      |
 | `pkg/executor/breakglass_*`           | RBAC + STS on activate                                         |
 
 **Source of truth:** `pkg/breakglass/` and conformance tests — not historical design drafts.
