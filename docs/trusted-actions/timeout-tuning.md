@@ -110,7 +110,7 @@ These limits are **orthogonal** to TA timeouts above. Long-running work runs in 
 | Parameter                        | Default                        | Where                          | What it controls                                                                               |
 | -------------------------------- | ------------------------------ | ------------------------------ | ---------------------------------------------------------------------------------------------- |
 | Access Lambda timeout            | **30s**                        | `terraform/modules/zoa-access` | Hard ceiling per session API call (`RunTask` is async; Access returns after starting the task) |
-| `lambda_access_concurrency`      | 10 (prod) / **-1** (ephemeral) | Terraform                      | Reserved pool for laptop → Access; see [Lambda model](lambda-model.md)                         |
+| `lambda_access_concurrency`      | 10 (prod) / **-1** (ephemeral) | Terraform                      | Reserved pool for laptop → Access; see [Lambda model](../platform/lambda-model.md)             |
 | `SESSION_MAX_DURATION_HOURS`     | 4                              | Access Lambda env              | Max session **deadline** written at `session_start`                                            |
 | `SESSION_IDLE_TIMEOUT_SECONDS`   | 3600                           | Worker Lambda env              | Idle window before reaper may stop an **active** task                                          |
 | `SESSION_STALE_CREATING_SECONDS` | 900                            | Worker Lambda env              | Max time in **`creating`** before stale-creating reaper terminates the row                     |

@@ -140,18 +140,18 @@ Sustained miss/error alerts mean **fix mapping or timing** (misconfiguration, ra
 
 ## Implementation references
 
-| Component             | Location                                            |
-| --------------------- | --------------------------------------------------- |
-| Bridge algorithm      | `pkg/api/identity.go` — `ResolveIdentity`           |
-| IAM caller on request | `pkg/lambdahttp` — authorizer `userArn` in context  |
-| Access session writes | `pkg/api/access.go`                                 |
-| Session store + GSI   | `pkg/store/session.go` — `GetByTaskID`              |
-| Audit on API          | `pkg/api/router.go`, `pkg/api/action_run.go`        |
-| Break-glass create    | `pkg/api/breakglass_request.go` — `resolveIdentity` |
+| Component             | Location                                           |
+| --------------------- | -------------------------------------------------- |
+| Bridge algorithm      | `pkg/api/identity.go` — `ResolveIdentity`          |
+| IAM caller on request | `pkg/lambdahttp` — authorizer `userArn` in context |
+| Access session writes | `pkg/api/access.go`                                |
+| Session store + GSI   | `pkg/store/session.go` — `GetByTaskID`             |
+| Audit on API          | `pkg/api/router.go`, `pkg/api/action_run.go`       |
+| Break-glass create    | `pkg/api/breakglass.go` — `resolveIdentity`        |
 
 ## Observability
 
-Each bridge resolution emits **`IdentityBridgeLookup`** EMF with dimension **`Outcome`** (`hit`, `miss`, `error`, or `skipped`). The **`skipped`** outcome covers callers that never use the boundary task-role path (laptop/e2e); it is excluded from the hit-rate SLO. Dashboard panels live under **ZOA HTTP API**; alerts and recording rules are defined in rosa-seaplane — see [Observability](observability.md#identity-bridge).
+Each bridge resolution emits **`IdentityBridgeLookup`** EMF with dimension **`Outcome`** (`hit`, `miss`, `error`, or `skipped`). The **`skipped`** outcome covers callers that never use the boundary task-role path (laptop/e2e); it is excluded from the hit-rate SLO. Dashboard panels live under **ZOA HTTP API**; alerts and recording rules are defined in rosa-seaplane — see [Observability](observability.md#emit-functions).
 
 ## Security properties
 

@@ -113,7 +113,7 @@ Inside the boundary, **`ZOA_API_URL`** is the **API Lambda** Function URL in the
 
 Normal use: **`zoa deployments`**, **`zoa targets <deployment>`**, **`zoa session …`** with **no** discovery flags. The CLI loads deployment metadata from Central SSM with **automatic failover**: **`us-east-1` first**, then **`eu-west-1`** if the first read errors.
 
-To use **one** Central region only (no failover), add **`--deployments-region <aws-region>`** on `deployments`, `targets`, and `session`. **`--access-url`** + **`--invoker-role-arn`** on `targets` and `session` only skip Central deployment SSM autodiscovery (URL and ARN required in advance). See [ZOA deployment discovery](guides/deployments-discovery.md).
+To use **one** Central region only (no failover), add **`--deployments-region <aws-region>`** on `deployments`, `targets`, and `session`. **`--access-url`** + **`--invoker-role-arn`** on `targets` and `session` only skip Central deployment SSM autodiscovery (URL and ARN required in advance). See [ZOA deployment discovery](../guides/deployments-discovery.md).
 
 ### Manual override (API Lambda — Trusted Actions only)
 
@@ -123,7 +123,7 @@ export ZOA_API_URL="https://<id>.lambda-url.<region>.on.aws"
 
 Do **not** use `ZOA_API_URL` for session discovery—that is the **API** plane inside the boundary.
 
-**Identity (invoker vs Exec vs task role, identity bridge):** see [Operator workflow — Identity and SigV4](guides/operator-workflow.md#identity-and-sigv4).
+**Identity (invoker vs Exec vs task role, identity bridge):** see [Operator workflow — Identity and SigV4](../guides/operator-workflow.md#identity-and-sigv4).
 
 ### Environment variables and precedence
 
@@ -138,7 +138,7 @@ Do **not** use `ZOA_API_URL` for session discovery—that is the **API** plane i
 
 **Not env-backed (flags only):** TA **parameters** on `zoa action run` (`-n`, `-A`, `--resource`, `--param`, …) — there is no `ZOA_NAMESPACE`-style env; use flags or `--param`.
 
-**Boundary-only context (set by Access on the ECS task, not run flags):** `ZOA_TARGET`, `ZOA_DEPLOYMENT`, `ZOA_SESSION_ID`, `ZOA_OPERATOR`, `ZOA_SESSION_DEADLINE`, `ZOA_SESSION_IDLE_TIMEOUT_SECONDS`, etc. These label the session in the shell and in `~/.claude/ZOA_SESSION.md`; they do **not** replace `zoa action run` parameter flags. Worker **`SESSION_*`** reaper tuning is not set on the boundary task — see [session reaper](boundary/session-reaper.md). **Which cluster a TA hits** is always the API behind **`ZOA_API_URL`** (one Lambda per target VPC).
+**Boundary-only context (set by Access on the ECS task, not run flags):** `ZOA_TARGET`, `ZOA_DEPLOYMENT`, `ZOA_SESSION_ID`, `ZOA_OPERATOR`, `ZOA_SESSION_DEADLINE`, `ZOA_SESSION_IDLE_TIMEOUT_SECONDS`, etc. These label the session in the shell and in `~/.claude/ZOA_SESSION.md`; they do **not** replace `zoa action run` parameter flags. Worker **`SESSION_*`** reaper tuning is not set on the boundary task — see [session reaper](../boundary/session-reaper.md). **Which cluster a TA hits** is always the API behind **`ZOA_API_URL`** (one Lambda per target VPC).
 
 **Reason resolution** (same for `zoa action run` and `zoa session start`): `--reason` → `ZOA_REASON` → error if still empty. On the boundary, `ZOA_REASON` is usually set from the session ticket at task start; use `zoa action run … --reason TICKET` only for a one-off override.
 
@@ -180,9 +180,9 @@ These apply to **every** subcommand (`session`, `action`, `breakglass`, `audit`,
 
 **Session start:** Access runs the boundary task on start; default CLI flow then joins and opens ECS Exec. **`--no-connect`** (or **`-o json`**) provisions the task and prints session metadata without Exec. **`--exec-script`** provisions, joins, runs a script via Exec, and exits — same audit path as interactive join (see exec-script paragraph below). Use **`zoa session join`** to attach later when you used **`--no-connect`**.
 
-**ECS Exec script (`--exec-script` on `session start` or `session join`):** run a bash script inside the boundary **without** opening an interactive shell on the laptop. The CLI still uses ECS Exec + `session-manager-plugin` (new **exec session id** and CloudWatch stream per run). **Stdout** is the **full Exec PTY transcript** (MOTD, prompts, script output — see [session logging](boundary/session-logging.md)), truncated on the laptop if it exceeds **`--exec-script-max-output`** (default 16 MiB; marker line `__ZOA_EXEC_SCRIPT_TRUNCATED:max=…`; full transcript in CloudWatch); **stderr** carries progress (`✓ deployment/id [target]`, post-Exec hints). Incompatible with **`-o json`**; on **`session start`**, also incompatible with **`--no-connect`**. See [Operator workflow — exec-script](guides/operator-workflow.md#ecs-exec-script-automation).
+**ECS Exec script (`--exec-script` on `session start` or `session join`):** run a bash script inside the boundary **without** opening an interactive shell on the laptop. The CLI still uses ECS Exec + `session-manager-plugin` (new **exec session id** and CloudWatch stream per run). **Stdout** is the **full Exec PTY transcript** (MOTD, prompts, script output — see [session logging](../boundary/session-logging.md)), truncated on the laptop if it exceeds **`--exec-script-max-output`** (default 16 MiB; marker line `__ZOA_EXEC_SCRIPT_TRUNCATED:max=…`; full transcript in CloudWatch); **stderr** carries progress (`✓ deployment/id [target]`, post-Exec hints). Incompatible with **`-o json`**; on **`session start`**, also incompatible with **`--no-connect`**. See [Operator workflow — exec-script](../guides/operator-workflow.md#ecs-exec-script-automation).
 
-**Access control (server-side):** the Access Lambda binds each session to the **operator** from your SigV4 identity (IAM role session name). **`session join`** and **`session terminate`** return **403** if you are not the owner. **`session list`** sends **`mine=true`** so you only see your own sessions. **`session history`** lists **all operators** for audit/situational awareness (audited). You cannot join someone else's boundary shell even if you know their session id; Exec credentials are vended only after an ownership check. See [Operator workflow — ownership](guides/operator-workflow.md#4-start-session-join-exec-and-ownership) and [Access API — sessions](reference/api-reference.md#get-apiv0sessions).
+**Access control (server-side):** the Access Lambda binds each session to the **operator** from your SigV4 identity (IAM role session name). **`session join`** and **`session terminate`** return **403** if you are not the owner. **`session list`** sends **`mine=true`** so you only see your own sessions. **`session history`** lists **all operators** for audit/situational awareness (audited). You cannot join someone else's boundary shell even if you know their session id; Exec credentials are vended only after an ownership check. See [Operator workflow — ownership](../guides/operator-workflow.md#4-start-session-join-exec-and-ownership) and [Access API — sessions](api-reference.md#get-apiv0sessions).
 
 ### Laptop approval (Access Lambda)
 
@@ -211,7 +211,7 @@ Parent command: **`zoa action`**.
 
 ### Break-glass (boundary — API Lambda via `ZOA_API_URL`)
 
-Prefer **`zoa action run`** first. Break-glass is for operations no TA covers yet; every use should drive a follow-up TA ([break-glass/README.md](break-glass/README.md)).
+Prefer **`zoa action run`** first. Break-glass is for operations no TA covers yet; every use should drive a follow-up TA ([break-glass/README.md](../break-glass/README.md)).
 
 | Command                                          | Description                                                                                                                                                                               |
 | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -221,7 +221,7 @@ Prefer **`zoa action run`** first. Break-glass is for operations no TA covers ye
 | `breakglass list`                                | Your requests (`mine=true`; not audited). **REQUEST_EXPIRES** / **GRANT_EXPIRES** columns. Default = **all targets** (RC+MC); use **`-t` / `--target`** on MC sessions to narrow the view |
 | `breakglass history`                             | All operators (audited); same filters as `list` plus `--operator`                                                                                                                         |
 | `breakglass get <request-id>`                    | Human metadata on stdout; **`--wait`** polls approval only (no activate). **`-o json`** → API snake_case                                                                                  |
-| `breakglass activate <request-id>`               | Write creds under `~/.config/zoa/breakglass/`; re-run same id to refresh before cred TTL. Errors: [HTTP matrix](reference/api-reference.md#break-glass-http-errors)                       |
+| `breakglass activate <request-id>`               | Write creds under `~/.config/zoa/breakglass/`; re-run same id to refresh before cred TTL. Errors: [HTTP matrix](api-reference.md#break-glass-http-errors)                                 |
 
 <a id="audit"></a>
 
@@ -305,7 +305,7 @@ zoa session history us-east-1 --status terminated --since 7d
 zoa session history us-east-1 -o json
 ```
 
-DR flags (`--deployments-region`, `--access-url`, `--invoker-role-arn`): see [ZOA deployment discovery](guides/deployments-discovery.md).
+DR flags (`--deployments-region`, `--access-url`, `--invoker-role-arn`): see [ZOA deployment discovery](../guides/deployments-discovery.md).
 
 ### Trusted Action examples
 
@@ -380,7 +380,7 @@ zoa breakglass describe kube_write
 zoa breakglass request kube_write --reason ROSAENG-1234
 zoa breakglass get <request-id> --wait
 zoa breakglass activate <request-id>
-kubectl get pods -n cluster-38ae9f84-aa1f-48bd-89e8-2d4611404fa1
+kubectl get pods -n cluster-<cluster-uid>
 # Re-activate before cred expiry while grant still active:
 zoa breakglass activate <request-id>
 
@@ -398,7 +398,7 @@ Focused guides for Trusted Actions that need extra context beyond `zoa action de
 
 ### Seaplane DB actions
 
-`get_db_resource` and `list_db_gvks` read Seaplane control-plane resources directly from the seaplane-db (Aurora PostgreSQL), bypassing the Kubernetes API. They run on the **RC** ZOA (`ZOA_TARGET_TYPE=rc` on that Lambda) and authenticate to the database with an RDS IAM token. The table holds the Seaplane API custom resources (`hyperfleet.io/v1alpha1`): `Cluster`, `NodePool`, `Placement`, `DNSReservation`, `Index`, `OidcConfig` (all namespaced, one namespace per hosted cluster: `cluster-<uuid>`), and `ManagementCluster` (cluster-scoped).
+`get_db_resource` and `list_db_gvks` read Seaplane control-plane resources directly from the seaplane-db (Aurora PostgreSQL), bypassing the Kubernetes API. They run on the **RC** ZOA (`ZOA_TARGET_TYPE=rc` on that Lambda) and authenticate to the database with an RDS IAM token. The table holds the Seaplane API custom resources (`seaplane.io/v1alpha1`): customer resources such as `Cluster`, `NodePool`, `Placement`, `DNSReservation`, and `OidcConfig` in the owning account's namespace (`account-<account-id>`), internal `Index` resources in operator-controlled namespaces, and `ManagementCluster` (cluster-scoped).
 
 Resources are keyed by GVK (`Group/Version/Kind`). The core group has an empty group, so if a core resource is ever present its GVK starts with a leading slash (e.g. `/v1/ConfigMap`).
 
@@ -409,32 +409,32 @@ By default the output is a kubectl-style summary table (NAMESPACE, NAME, VERSION
 zoa action run list_db_gvks --reason ROSAENG-1234
 
 # List all objects of a type across every namespace
-zoa action run get_db_resource --reason ROSAENG-1234 --param gvk=hyperfleet.io/v1alpha1/Cluster -A
+zoa action run get_db_resource --reason ROSAENG-1234 --param gvk=seaplane.io/v1alpha1/Cluster -A
 
-# List a type within a single hosted-cluster namespace
-zoa action run get_db_resource --reason ROSAENG-1234 --param gvk=hyperfleet.io/v1alpha1/NodePool -n cluster-38ae9f84-aa1f-48bd-89e8-2d4611404fa1
+# List a type within a single account namespace
+zoa action run get_db_resource --reason ROSAENG-1234 --param gvk=seaplane.io/v1alpha1/NodePool -n account-<account-id>
 
 # Get a namespaced resource by name (returns the single resource)
-zoa action run get_db_resource --reason ROSAENG-1234 --param gvk=hyperfleet.io/v1alpha1/Cluster -n cluster-38ae9f84-aa1f-48bd-89e8-2d4611404fa1 --name jaime1
+zoa action run get_db_resource --reason ROSAENG-1234 --param gvk=seaplane.io/v1alpha1/Cluster -n account-<account-id> --name <cluster-name>
 
 # Get the cluster-scoped ManagementCluster by name (no namespace)
-zoa action run get_db_resource --reason ROSAENG-1234 --param gvk=hyperfleet.io/v1alpha1/ManagementCluster --name mc-01
+zoa action run get_db_resource --reason ROSAENG-1234 --param gvk=seaplane.io/v1alpha1/ManagementCluster --name mc-01
 
 # Full objects (spec/status/metadata) instead of the summary table
-zoa action run get_db_resource --reason ROSAENG-1234 --param gvk=hyperfleet.io/v1alpha1/Cluster -A -v
+zoa action run get_db_resource --reason ROSAENG-1234 --param gvk=seaplane.io/v1alpha1/Cluster -A -v
 
 # Pipe full objects into jq (needs -v for spec/status to exist; -o json wraps output, so index .output[].spec)
-zoa action run get_db_resource --reason ROSAENG-1234 --param gvk=hyperfleet.io/v1alpha1/Cluster -A -v -o json | jq '.output[].spec'
+zoa action run get_db_resource --reason ROSAENG-1234 --param gvk=seaplane.io/v1alpha1/Cluster -A -v -o json | jq '.output[].spec'
 
 # Same, without -o json (needs -v for spec/status to exist; output is the bare array, so index .[].spec)
-zoa action run get_db_resource --reason ROSAENG-1234 --param gvk=hyperfleet.io/v1alpha1/Cluster -A -v | jq '.[].spec'
+zoa action run get_db_resource --reason ROSAENG-1234 --param gvk=seaplane.io/v1alpha1/Cluster -A -v | jq '.[].spec'
 ```
 
 **Notes:**
 
 - Run `list_db_gvks` first. A Kind that is not present in the DB returns an empty result rather than an error, so it doubles as a way to confirm the exact GVK string.
 - With no `--name`, the action lists; with `--name`, it returns the single matching resource or a not-found error (mirrors `kubectl get <kind> <name>`).
-- Omitting `-n`/`-A` lists across all namespaces. `ManagementCluster` is the only cluster-scoped kind (stored with an empty namespace); the rest live in a per-hosted-cluster `cluster-<uuid>` namespace.
+- Omitting `-n`/`-A` lists across all namespaces. `ManagementCluster` is the only cluster-scoped kind (stored with an empty namespace); customer resources live in `account-<account-id>` namespaces and `Index` resources in operator-controlled namespaces (for example `dns-shard-0-reservations`).
 - Fully-deleted objects are always excluded; objects still holding finalizers (mid-deletion) are shown as `Terminating`, matching the operator's own view.
 
 ## Command flags reference
@@ -470,19 +470,19 @@ Per-command flags and filters (global flags are under [Configuration](#global-fl
 - Dispatch: **`✓ <deployment>/<session-uuid> [<target>]`**
 - After Exec: hints including **`zoa session join <deployment>/<session-uuid>`**
 
-When wrapping the CLI from Go (or any test harness), capture **combined stdout+stderr** before parsing. **`cli.ParseCompoundSessionIDFromCLIOutput(combined)`** (`internal/cli/session_progress_parse.go`) accepts that merged string and returns the compound id. Unit tests live in `internal/cli/session_progress_parse_test.go`; boundary Exec e2e uses the same pattern when chaining **`join --exec-script`** after **`start --exec-script`** (see [E2E testing — ZOA Access](e2e-testing.md#access-boundary-sessions-zoa-access-e2e)).
+When wrapping the CLI from Go (or any test harness), capture **combined stdout+stderr** before parsing. **`cli.ParseCompoundSessionIDFromCLIOutput(combined)`** (`internal/cli/session_progress_parse.go`) accepts that merged string and returns the compound id. Unit tests live in `internal/cli/session_progress_parse_test.go`; boundary Exec e2e uses the same pattern when chaining **`join --exec-script`** after **`start --exec-script`** (see [E2E testing — ZOA Access](../e2e-testing.md#access-boundary-sessions-zoa-access-e2e)).
 
 **Two-step shell alternative:** **`SESSION_ID=$(zoa session start … --no-connect -o json | jq -r .session_id)`** then **`zoa session join "$SESSION_ID" --exec-script '…'`** — do not run bare **`jq`** on a later line without a pipe or variable (empty stdin). Example one-liner exec-script start remains in the examples section above.
 
 #### `session list`
 
-| Flag       | Short | Description                                                                            |
-| ---------- | ----- | -------------------------------------------------------------------------------------- |
-| `--status` |       | Filter by status (`creating`, `active`, `terminated`, `failed`)                      |
-| `--target` | `-t`  | Filter by target cluster                                                               |
-| `--since`  |       | Start of time window (default: `24h`). See [Time Formats](#time-formats).              |
-| `--until`  |       | End of time window (default: now). See [Time Formats](#time-formats).                  |
-| `--limit`  |       | Max results (max 200, default 50)                                                      |
+| Flag       | Short | Description                                                               |
+| ---------- | ----- | ------------------------------------------------------------------------- |
+| `--status` |       | Filter by status (`creating`, `active`, `terminated`, `failed`)           |
+| `--target` | `-t`  | Filter by target cluster                                                  |
+| `--since`  |       | Start of time window (default: `24h`). See [Time Formats](#time-formats). |
+| `--until`  |       | End of time window (default: now). See [Time Formats](#time-formats).     |
+| `--limit`  |       | Max results (max 200, default 50)                                         |
 
 #### `session get`
 
@@ -545,7 +545,7 @@ Any TA parameter can be set with **`--param key=value`**. Repeat the flag for mu
 
 ```bash
 zoa action run get_db_resource --reason ROSAENG-1234 \
-  --param gvk=hyperfleet.io/v1alpha1/Cluster -n cluster-38ae9f84-aa1f-48bd-89e8-2d4611404fa1
+  --param gvk=seaplane.io/v1alpha1/Cluster -n account-<account-id>
 ```
 
 Parameters that have **no** dedicated flag (for example `gvk` on `get_db_resource`, or `extra_namespaces` on `must_gather`) must use `--param`.
@@ -565,7 +565,7 @@ Parameters that have **no** dedicated flag (for example `gvk` on `get_db_resourc
 | `--resource`           |       | Resource type (for generic actions)                                                                                                                    |
 | `--selector`           | `-l`  | Label selector                                                                                                                                         |
 | `--verbose`            | `-v`  | Full JSON output (no compact summary)                                                                                                                  |
-| `--param`              |       | Any TA parameter as `key=value` (repeatable); see [TA parameters](#zoa-run--ta-parameters)                                                             |
+| `--param`              |       | Any TA parameter as `key=value` (repeatable); see [TA parameters](#zoa-action-run--ta-parameters)                                                      |
 | `--force`              |       | Bypass write cooldown and concurrency limits                                                                                                           |
 | `--dry-run`            |       | Execute the dry-run variant of the action                                                                                                              |
 | `--execution-mode`     |       | Override execution class: `sync` or `async` (default: TA's declared class)                                                                             |
@@ -651,7 +651,7 @@ Use `zoa action describe must_gather` for parameters such as `extra_namespaces` 
 
 **ACTION column:** Trusted Action runs use the **TA name** (`get_db_resource`, …). Session lifecycle uses **`session_*`** (`session_start`, `session_join`, `session_history`, …). Boundary **meta** API reads use reserved names: `runs_list` (`zoa action history`), `run_get` (`zoa action get`), `run_output` / `run_logs` (artifacts), `audit_query` (`zoa audit`). Self-service reads (`zoa action catalog`, `zoa action describe`, `zoa action list`, laptop `zoa targets`, `zoa session list`, `zoa session get`) are **not** audited (no row).
 
-Default table **PATH** omits `/api/v0/` and shows the route family (`trusted-actions/...`, `sessions/...`, `audit`); `-o json` includes the full stored path. See [API reference — audit action values](reference/api-reference.md#audit-action-values).
+Default table **PATH** omits `/api/v0/` and shows the route family (`trusted-actions/...`, `sessions/...`, `audit`); `-o json` includes the full stored path. See [API reference — audit action values](api-reference.md#audit-action-values).
 
 #### `action output` / `action logs` / `action download`
 

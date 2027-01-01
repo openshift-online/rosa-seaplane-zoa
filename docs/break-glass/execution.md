@@ -47,7 +47,7 @@ sequenceDiagram
     Note over B: stock kubectl / aws (not zoa action run)
 ```
 
-**Activate is not implicit:** `request --wait` and `get --wait` only poll **approval**; the operator must run `zoa breakglass activate` explicitly (`internal/cli/breakglass_flow.go`).
+**Activate is not implicit:** `request --wait` and `get --wait` only poll **approval**; the operator must run `zoa breakglass activate` explicitly (`internal/cli/breakglass_activate.go`).
 
 ## Activate flow (kube scope)
 
@@ -115,7 +115,7 @@ Break-glass favors **interactive** stock CLIs over a single Lambda TA execution.
 
 **Kubernetes audit:** `user.username` is `system:serviceaccount:zoa-jobs:zoa-bg-<requestId>` — filter EKS audit logs on that SA name to correlate with the grant id.
 
-Code path: `EnsureBreakglassKube` → `createBreakglassResourcesIdempotent` (`pkg/executor/breakglass_resources.go`), token issue (`pkg/executor/breakglass_kube.go`), HTTP handler `handleBreakglassRequestActivate` (`pkg/api/breakglass_request.go`).
+Code path: `EnsureBreakglassKube` → `createBreakglassResourcesIdempotent` (`pkg/executor/breakglass_resources.go`), token issue (`pkg/executor/breakglass_kube.go`), HTTP handler `handleActivateBreakglassRequest` (`pkg/api/breakglass.go`).
 
 ### Aws scope
 
@@ -203,7 +203,7 @@ Executor env mirrors TA EKS settings (`EKS_CLUSTER_*`, `ZOA_JOBS_NAMESPACE`) bec
 | Package                                | Role                                                                    |
 | -------------------------------------- | ----------------------------------------------------------------------- |
 | `pkg/breakglass/`                      | Profile catalog (scope kube\|aws, RBAC or IAM composition, TTL)         |
-| `pkg/api/breakglass_request.go`        | HTTP: request create/get/list, activate                                 |
+| `pkg/api/breakglass.go`                | HTTP: profiles, request create/get/list, activate                       |
 | `pkg/executor/breakglass_*.go`         | Kube RBAC + token, STS assume                                           |
 | `pkg/store/`                           | Break-glass request persistence                                         |
 | `internal/cli/breakglassactivegrants/` | Go side of `active` + credential paths (shell prompt consumes `active`) |

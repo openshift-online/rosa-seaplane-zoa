@@ -71,7 +71,7 @@ Each Lambda has its own `reserved_concurrent_executions` pool (`lambda_api_concu
 
 Reserved concurrency guarantees slots are not stolen by other functions in the account and caps fan-out cost. Ephemeral environments typically use **-1** (unreserved) for all three. See `terraform/modules/zoa-lambda/variables.tf` and `terraform/modules/zoa-access/`.
 
-Session **deadline / stale creating / idle** policy is not Lambda-timeout-driven — see [Timeout tuning — boundary sessions](timeout-tuning.md#access-lambda-and-boundary-sessions).
+Session **deadline / stale creating / idle** policy is not Lambda-timeout-driven — see [Timeout tuning — boundary sessions](../trusted-actions/timeout-tuning.md#access-lambda-and-boundary-sessions).
 
 ## Code-Level Deadlines
 

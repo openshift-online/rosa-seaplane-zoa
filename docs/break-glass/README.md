@@ -32,7 +32,7 @@ Offline hints: `/home/sre/.claude/ZOA_BREAKGLASS_PROFILES.md` (rendered at task 
 
 ## Typical boundary session
 
-All shipped profiles use **`authorization.approval: "none"`** today — the API auto-approves in the same HTTP request as create ([approval workflow](../platform/approval-workflow.md#break-glass)). Peer approval on the laptop is the **normal path when catalog metadata requires it** (workflow epic). **`--wait` on `request` or `get` never calls activate** — only polls until lifecycle **`active`**, **`denied`**, or **`expired`** (`internal/cli/breakglass_flow.go`, `breakglass_get.go`).
+All shipped profiles use **`authorization.approval: "none"`** today — the API auto-approves in the same HTTP request as create ([approval workflow](../platform/approval-workflow.md#break-glass)). Peer approval on the laptop is the **normal path when catalog metadata requires it** (workflow epic). **`--wait` on `request` or `get` never calls activate** — only polls until lifecycle **`active`**, **`denied`**, or **`expired`** (`internal/cli/breakglass_request.go`, `breakglass_get.go`).
 
 **Today** (auto-approve): `request` usually returns **`status=active`** immediately. You can still run **`zoa breakglass get <id> --wait`** after a plain `request`: it exits on the first poll with **`✓ active`** on stderr and stdout fields **`STATUS: active`**, **`APPROVAL: approved`** — same outcome as `request --wait`.
 

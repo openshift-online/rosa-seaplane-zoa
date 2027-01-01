@@ -8,10 +8,10 @@ from a PR into that environment.
 
 ZOA has two independent test suites that compose via Makefile targets:
 
-| Suite          | Path                   | What it validates                                                                               | Requires                                                                                                                                                                   |
-| -------------- | ---------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Suite          | Path                   | What it validates                                                                               | Requires                                                                                                                                                                             |
+| -------------- | ---------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Functional** | `test/e2e/`            | ZOA CLI, Trusted Actions, session plane e2e (per RC/MC worker), executor, RBAC, cooldown, audit | `ZOA_RC_API_URL` and/or `ZOA_MC_API_URL`; **`ZOA_DEPLOYMENT_NAME`** (required); **`ZOA_CENTRAL_AWS_PROFILE`** (default `rrp-central`) for Access/session and in-boundary break-glass |
-| **Monitoring** | `test/e2e-monitoring/` | Observability pipeline — metrics in Thanos, recording rules, alerts                             | `RHOBS_API_URL` (required)                                                                                                                                                 |
+| **Monitoring** | `test/e2e-monitoring/` | Observability pipeline — metrics in Thanos, recording rules, alerts                             | `RHOBS_API_URL` (required)                                                                                                                                                           |
 
 Both suites use **Ginkgo labels** to choose which specs a Makefile target runs:
 
@@ -193,10 +193,9 @@ EOF
 # 7. Resync the ephemeral to deploy the new Lambda
 make ephemeral-resync ID=<your-env-id>
 
-# 8. Run e2e tests (picks up your code changes via the new Lambda)
-make ephemeral-zoa-e2e ID=<your-env-id> \
-  ZOA_REF=feat/my-feature \
-  ZOA_REPO=https://github.com/openshift-online/rosa-seaplane-zoa.git
+# 8. Run the ZOA suite (picks up your code changes via the new Lambda; test code from your branch)
+make ephemeral-e2e ID=<your-env-id> E2E_SUITES=zoa \
+  E2E_SUITE_ENV='E2E_SRC_zoa=https://github.com/openshift-online/rosa-seaplane-zoa.git@feat/my-feature'
 ```
 
 ### Alternative: Manual Image Build and Push
@@ -230,12 +229,12 @@ EOF
 
 # 3. Resync and test
 make ephemeral-resync ID=<your-env-id>
-make ephemeral-zoa-e2e ID=<your-env-id>
+make ephemeral-e2e ID=<your-env-id> E2E_SUITES=zoa
 ```
 
 If you are only changing **test code** (files in `test/e2e/` or `test/e2e-monitoring/`) and
 not API/TA code, skip the image build steps entirely — the existing Lambda is fine, you just
-need the tests to use your branch (via `ZOA_REF`).
+need the tests to use your branch (via `E2E_SRC_zoa` in `E2E_SUITE_ENV`).
 
 **Notes:**
 
@@ -271,29 +270,31 @@ see [`rosa-seaplane/docs/development-environment.md`](https://github.com/openshi
 ```bash
 cd rosa-seaplane
 
-# Full suite (functional + monitoring) — clones rosa-seaplane-zoa@main inside the test container.
+# Full suite (functional + monitoring), run by the same suite runner as Prow inside the CI container.
 # AWS credentials (rrp-rc, rrp-mc profiles) and RHOBS_API_URL are set up automatically.
-make ephemeral-zoa-e2e \
-  ID=<your-env-id> \
-  ZOA_REF=my-feature-branch \
-  ZOA_REPO=https://github.com/my-fork/rosa-seaplane-zoa.git
+make ephemeral-e2e ID=<your-env-id> E2E_SUITES=zoa
+
+# Test code from a branch or fork
+make ephemeral-e2e ID=<your-env-id> E2E_SUITES=zoa \
+  E2E_SUITE_ENV='E2E_SRC_zoa=https://github.com/my-fork/rosa-seaplane-zoa.git@my-feature-branch'
 
 # Smoke only (~2min)
-make ephemeral-zoa-e2e-smoke ID=<your-env-id>
+make ephemeral-e2e ID=<your-env-id> E2E_SUITES=zoa E2E_SUITE_ENV=ZOA_E2E_TARGET=test-e2e-smoke
 
-# Verbose output
-GINKGO_FLAGS='--focus=must_gather' make ephemeral-zoa-e2e ID=<your-env-id>
+# Focus specs
+make ephemeral-e2e ID=<your-env-id> E2E_SUITES=zoa E2E_SUITE_ENV='GINKGO_FLAGS=--focus=must_gather'
 
 # Only functional tests (skip monitoring)
-ZOA_MAKE_TARGET=test-e2e-zoa make ephemeral-zoa-e2e ID=<your-env-id>
+make ephemeral-e2e ID=<your-env-id> E2E_SUITES=zoa E2E_SUITE_ENV=ZOA_E2E_TARGET=test-e2e-zoa
 
 # Only monitoring tests
-ZOA_MAKE_TARGET=test-e2e-monitoring make ephemeral-zoa-e2e ID=<your-env-id>
+make ephemeral-e2e ID=<your-env-id> E2E_SUITES=zoa E2E_SUITE_ENV=ZOA_E2E_TARGET=test-e2e-monitoring
 ```
 
-`ZOA_REF` defaults to `main`, `ZOA_REPO` defaults to the upstream repo. To test uncommitted
-changes, push them to a branch first — there is no local-checkout-mount option (same convention
-as `E2E_REF`/`E2E_REPO` for API tests and `CLI_REF`/`CLI_REPO` for CLI tests).
+Without `E2E_SRC_zoa`, the runner uses the ZOA commit pinned by the deployed image tags (see
+[How suite pins work](https://github.com/openshift-online/rosa-seaplane/blob/main/ci/README.md#how-suite-pins-work)). To test uncommitted changes, push
+them to a branch first — the runner clones from the remote, not your local checkout. See
+[`rosa-seaplane` local e2e runs](https://github.com/openshift-online/rosa-seaplane/blob/main/docs/development-environment.md) for all runner options.
 
 This is the recommended path because:
 
@@ -384,7 +385,7 @@ same session without conflicting.
 ### Profile Names
 
 The test suite defaults to `rrp-rc` and `rrp-mc` (the names used inside CI containers and
-`make ephemeral-zoa-e2e`). On your host, ephemeral dev accounts use different names:
+`make ephemeral-e2e`). On your host, ephemeral dev accounts use different names:
 
 | Test suite default | Your host profile    | Purpose                           |
 | ------------------ | -------------------- | --------------------------------- |
@@ -392,7 +393,7 @@ The test suite defaults to `rrp-rc` and `rrp-mc` (the names used inside CI conta
 | `rrp-mc`           | `rrp-management-dev` | MC account — invoke MC ZOA Lambda |
 
 Override with `ZOA_RC_AWS_PROFILE` / `ZOA_MC_AWS_PROFILE` when running from your host.
-Inside CI containers or `make ephemeral-zoa-e2e`, the defaults (`rrp-rc`/`rrp-mc`) are correct —
+Inside CI containers or `make ephemeral-e2e`, the defaults (`rrp-rc`/`rrp-mc`) are correct —
 no override needed.
 
 The monitoring suite reuses `ZOA_RC_AWS_PROFILE` for SigV4 signing against the RHOBS API
@@ -423,11 +424,11 @@ This ensures:
 
 ### Credential Setup per Scenario
 
-| Scenario                                               | Who manages credentials                                                                                                                              |
-| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `make ephemeral-zoa-e2e ID=...` (from `rosa-seaplane`) | Automatic — `ephemeral-env.sh` maps your host profiles → `rrp-rc`/`rrp-mc` inside the container                                                      |
-| `make test-e2e` (from this repo directly)              | Manual — set `ZOA_RC_AWS_PROFILE=rrp-regional-dev` and `ZOA_MC_AWS_PROFILE=rrp-management-dev`                                                       |
-| CI (Prow — ephemeral, integration, stage)              | Automatic — mounted `aws_config` includes **`rrp-central`**, **`rrp-rc`**, and **`rrp-mc`**; Access/session e2e uses central; TA e2e uses RC/MC Lambda URLs |
+| Scenario                                                          | Who manages credentials                                                                                                                                     |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `make ephemeral-e2e ID=... E2E_SUITES=zoa` (from `rosa-seaplane`) | Automatic — the launcher maps your host profiles → `rrp-rc`/`rrp-mc` inside the CI container                                                                |
+| `make test-e2e` (from this repo directly)                         | Manual — set `ZOA_RC_AWS_PROFILE=rrp-regional-dev` and `ZOA_MC_AWS_PROFILE=rrp-management-dev`                                                              |
+| CI (Prow — ephemeral, integration, stage)                         | Automatic — mounted `aws_config` includes **`rrp-central`**, **`rrp-rc`**, and **`rrp-mc`**; Access/session e2e uses central; TA e2e uses RC/MC Lambda URLs |
 
 ### Access boundary sessions (ZOA Access e2e)
 
@@ -460,13 +461,13 @@ still “SRE inside the boundary task.” Session id format and CLI output for a
 
 #### Requirements
 
-| Requirement                            | Behavior                                                                                                                    |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| **`ZOA_CENTRAL_AWS_PROFILE`**          | Default **`rrp-central`** — Access/session commands, not RC/MC Lambda URLs.                                                 |
-| **`ZOA_DEPLOYMENT_NAME`**              | Required for session plane and in-boundary break-glass (`test/sessionplane`).                                               |
-| **`session-manager-plugin` on `PATH`** | Required for exec-script; consumer CI image installs the plugin under `/usr/local/sessionmanagerplugin/bin`.                |
+| Requirement                            | Behavior                                                                                                                               |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| **`ZOA_CENTRAL_AWS_PROFILE`**          | Default **`rrp-central`** — Access/session commands, not RC/MC Lambda URLs.                                                            |
+| **`ZOA_DEPLOYMENT_NAME`**              | Required for session plane and in-boundary break-glass (`test/sessionplane`).                                                          |
+| **`session-manager-plugin` on `PATH`** | Required for exec-script; consumer CI image installs the plugin under `/usr/local/sessionmanagerplugin/bin`.                           |
 | **Prow `aws_config`**                  | Includes **`rrp-central`** for Access; standing-env secrets are maintained via GSM (`update-sm-creds.sh` in `rosa-seaplane-internal`). |
-| **Ordering**                           | Exec (full): per target, ordered start → join → list → get → terminate. Laptop session specs ordered within their Describe. |
+| **Ordering**                           | Exec (full): per target, ordered start → join → list → get → terminate. Laptop session specs ordered within their Describe.            |
 
 Exec script chain (**full functional only**): **`start --exec-script`** → **`join --exec-script`** → **`session list`**
 (two exec ids) → **`zoa action get`** → **`terminate`**. Tests use CLI **`--exec-script-timeout`** **`5m`** / **`2m`**
@@ -532,11 +533,14 @@ the deep suite runs against the PR's own code and images.
 
 ### Consumer Repo Jobs (`rosa-seaplane` / `rosa-seaplane-api`)
 
-Their `nightly-ephemeral`, `on-demand-e2e`, and `rosa-regionality-compatibility-e2e` jobs call
-`rosa-seaplane/ci/e2e-tests.sh`, which clones `rosa-seaplane-zoa@main` and runs:
+Their e2e jobs run the Seaplane parallel suite runner
+([`rosa-seaplane-e2e-run`](https://github.com/openshift/release/tree/master/ci-operator/step-registry/rosa-seaplane/e2e-run)).
+When `zoa` is a selected suite, the runner checks out `rosa-seaplane-zoa` at the commit pinned by the
+deployed ZOA images ([suite pin registry](https://github.com/openshift-online/rosa-seaplane/blob/main/ci/e2e-hooks/suite-repos.yaml)) and runs
+[`ci/e2e/zoa/run`](../ci/e2e/zoa/run), which runs `make $ZOA_E2E_TARGET`:
 
-- PRs (`JOB_TYPE=presubmit`): `make test-e2e-smoke` (smoke TA + Access laptop session specs + break-glass read smoke; **no** boundary Exec script)
-- Nightlies (`JOB_TYPE=periodic`): `make test-e2e` (full functional + monitoring — includes boundary Exec script and all smoke specs)
+- `test-e2e` (default): full functional + monitoring — includes boundary Exec script and all smoke specs
+- `test-e2e-smoke`: smoke TA + Access laptop session specs + break-glass read smoke; **no** boundary Exec script
 
 These jobs always test against whatever image tags are pinned in `rosa-seaplane` — they never
 inject a custom ZOA image.
@@ -571,10 +575,10 @@ for the full image override mechanism.
 | Symptom                                                                      | Cause                                                              | Fix                                                                                                                               |
 | ---------------------------------------------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
 | `no target configured` test failure                                          | Neither `ZOA_RC_API_URL` nor `ZOA_MC_API_URL` is set               | Export at least one URL before running `make test-e2e`                                                                            |
-| MC specs don't run, only RC                                                  | `ZOA_MC_API_URL` not set — env may not have an MC provisioned      | Set `ZOA_MC_API_URL`; if using `make ephemeral-zoa-e2e`, MC should always be available                                            |
+| MC specs don't run, only RC                                                  | `ZOA_MC_API_URL` not set — env may not have an MC provisioned      | Set `ZOA_MC_API_URL`; if using `make ephemeral-e2e`, MC should always be available                                                |
 | `InvalidSignatureException` or `AccessDeniedException` on MC calls           | Using the RC profile to call the MC Lambda (different AWS account) | Set `ZOA_MC_AWS_PROFILE=rrp-management-dev` (or your MC profile); verify with `AWS_PROFILE=<profile> aws sts get-caller-identity` |
 | `InvalidSignatureException` or `AccessDeniedException` on RC calls           | Wrong profile for the RC account                                   | Set `ZOA_RC_AWS_PROFILE=rrp-regional-dev` (or your RC profile); verify with `AWS_PROFILE=<profile> aws sts get-caller-identity`   |
-| `make ephemeral-zoa-e2e` fails to clone with a branch-not-found error        | `ZOA_REF` points at a branch that hasn't been pushed               | Push your branch first — this clones from the remote, not your local working tree                                                 |
+| `make ephemeral-e2e` fails to clone with a branch-not-found error            | `E2E_SRC_zoa` points at a branch that hasn't been pushed           | Push your branch first — this clones from the remote, not your local working tree                                                 |
 | Monitoring suite fails                                                       | `RHOBS_API_URL` not set                                            | Export `RHOBS_API_URL`; get it from `make ephemeral-list` in `rosa-seaplane`. Use `test-e2e-zoa` to skip monitoring.              |
 | Monitoring specs fail with `403 Forbidden`                                   | SigV4 signing failed — wrong profile or expired session            | Verify with `awscurl --service execute-api --region us-east-1 "$RHOBS_API_URL/api/v1/query?query=up"` using the RC profile        |
 | Monitoring specs timeout on `Eventually` for metrics                         | CloudWatch pipeline lag > 5 min (transient)                        | Retry; if persistent, check YACE pod health: `oc get pod -n cloudwatch-exporter`                                                  |

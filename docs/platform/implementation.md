@@ -34,7 +34,7 @@ HTTP and execution metrics from `pkg/api/router.go`. See [observability.md](obse
 
 - **`router.go`** — API mode route registration; pillar handlers in `action_*.go` and `breakglass_*.go`.
 - **`action_run.go` / `action_catalog.go` / `action_execution.go` / `action_artifact.go`** — Trusted Action catalog, dispatch (`handleActionRun`), runs, artifacts.
-- **`breakglass_catalog.go` / `breakglass_request.go` / `breakglass_workflow.go` / `breakglass_service.go`** — Break-glass catalog and request lifecycle on the same router.
+- **`breakglass.go` / `breakglass_approval.go` / `breakglass_workflow.go` / `breakglass_service.go`** — Break-glass catalog and request lifecycle on the same router.
 - **`access.go` / `access_breakglass.go`** — Access mode: sessions, targets, laptop approve/reject.
 
 ### `pkg/handler` — Lambda event router
@@ -80,11 +80,11 @@ Terraform-managed env vars (representative subset):
 
 ## Safety controls
 
-| Control               | Mechanism                                       |
-| --------------------- | ----------------------------------------------- |
-| Write cooldown        | DynamoDB query for recent same-action on target |
-| Max concurrent        | Count active executions per target              |
+| Control               | Mechanism                                                                                                 |
+| --------------------- | --------------------------------------------------------------------------------------------------------- |
+| Write cooldown        | DynamoDB query for recent same-action on target                                                           |
+| Max concurrent        | Count active executions per target                                                                        |
 | HCP namespace block   | `get_secret` rejects `cluster-*` namespaces. `get_hosted_kubeconfig` reads one admin kubeconfig on an MC. |
-| Owner reference check | `delete_pod` refuses standalone pods            |
-| Timeout ceiling       | Per-TA timeout bounded by env deadlines         |
-| Batch limit           | Scheduled phases cap at `MAX_BATCH_PER_TICK`    |
+| Owner reference check | `delete_pod` refuses standalone pods                                                                      |
+| Timeout ceiling       | Per-TA timeout bounded by env deadlines                                                                   |
+| Batch limit           | Scheduled phases cap at `MAX_BATCH_PER_TICK`                                                              |
